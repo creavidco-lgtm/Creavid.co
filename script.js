@@ -12,7 +12,7 @@ const projects = [
     duration: '15:40',
     image: 'FOTO_HALAMAN 2/1.jpg.jpeg',
     description: 'Satu tujuan, sejuta impian. Sebuah cerita tentang perjalanan dan perpisahan angkatan.',
-    video: 'https://drive.google.com/file/d/1Cfw4KJ9rqHL2aOu0We_FK8OkUTjqeAY-/view?usp=sharing'
+    video: 'https://youtu.be/JuPBRQ8KS3c'
   },
   {
     title: 'The Story Begins Here',
@@ -22,7 +22,7 @@ const projects = [
     duration: '03:25',
     image: 'FOTO_HALAMAN 2/2.jpg.jpeg',
     description: 'Prolog perjalanan satu masa, dikemas dalam visual sinematik.',
-    video: 'https://www.youtube.com/watch?v=NbmZF89UOaw&list=RDC2AFd1PLsF8&index=27'
+    video: 'https://youtu.be/8XdoSkAkOPE'
   },
   {
     title: 'Our Journey — Our Story',
@@ -32,7 +32,7 @@ const projects = [
     duration: '08:50',
     image: 'FOTO_HALAMAN 2/3.jpg.jpeg',
     description: 'Jejak langkah tiga tahun bersama dalam sebuah film yearbook.',
-    video: 'https://www.youtube.com/watch?v=NbmZF89UOaw&list=RDC2AFd1PLsF8&index=27'
+    video: 'https://youtu.be/Baxx_Ba1moQ'
   },
   {
     title: 'ASTRA 2026: Beyond Horizon',
@@ -42,7 +42,7 @@ const projects = [
     duration: '06:15',
     image: 'FOTO_HALAMAN 2/4.jpg.jpeg',
     description: 'Cinematic yearbook motion yang merayakan kebersamaan.',
-    video: 'https://www.youtube.com/watch?v=NbmZF89UOaw&list=RDC2AFd1PLsF8&index=27'
+    video: 'https://youtu.be/H0AlWWkN-xI'
   },
   {
     title: 'Senja Terakhir di Koridor',
@@ -52,7 +52,7 @@ const projects = [
     duration: '14:10',
     image: 'FOTO_HALAMAN 2/5.jpg.jpeg',
     description: 'Dokumenter pendek tentang masa sekolah dan momen perpisahan.',
-    video: 'https://www.youtube.com/watch?v=NbmZF89UOaw&list=RDC2AFd1PLsF8&index=27'
+    video: 'https://youtu.be/EhAEoYCD9K0'
   },
   {
     title: 'A Night to Remember',
@@ -62,7 +62,7 @@ const projects = [
     duration: '02:45',
     image: 'FOTO_HALAMAN 2/6.jpg.jpeg',
     description: 'Energi malam puncak kelulusan dan momen yang layak dikenang.',
-    video: 'https://www.youtube.com/watch?v=NbmZF89UOaw&list=RDC2AFd1PLsF8&index=27'
+    video: 'https://youtu.be/n_ljPQxiEEI'
   }
 ];
 const $ = (s, p = document) => p.querySelector(s), $$ = (s, p = document) => [...p.querySelectorAll(s)];
