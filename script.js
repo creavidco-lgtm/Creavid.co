@@ -41,16 +41,6 @@ const projects = [
     duration: '06:15',
     image: 'FOTO_HALAMAN 2/4.jpg.jpeg',
     description: 'Cinematic yearbook motion yang merayakan kebersamaan.',
-    video: 'https://youtu.be/H0AlWWkN-xI'
-  },
-  {
-    title: 'Senja Terakhir di Koridor',
-    category: 'documentary',
-    label: 'Graduation Documentary',
-    // school: 'MAN Model Cendekia',
-    duration: '14:10',
-    image: 'FOTO_HALAMAN 2/5.jpg.jpeg',
-    description: 'Dokumenter pendek tentang masa sekolah dan momen perpisahan.',
     video: 'https://youtu.be/EhAEoYCD9K0'
   },
   {
@@ -61,7 +51,37 @@ const projects = [
     duration: '02:45',
     image: 'FOTO_HALAMAN 2/6.jpg.jpeg',
     description: 'Energi malam puncak kelulusan dan momen yang layak dikenang.',
-    video: 'https://youtu.be/n_ljPQxiEEI'
+    video: 'https://www.youtube.com/watch?v=n_ljPQxiEEI'
+  },
+  {
+    title: 'A Night to Remember',
+    category: 'aftermovie',
+    label: 'Aftermovie & Teaser',
+    // school: 'SMA Islam Terpadu Al-Azhar',
+    duration: '02:45',
+    image: 'FOTO_HALAMAN 2/6.jpg.jpeg',
+    description: 'Energi malam puncak kelulusan dan momen yang layak dikenang.',
+    video: 'https://www.youtube.com/watch?v=yRhlsYdbym8'
+  },
+{
+    title: 'A Night to Remember',
+    category: 'aftermovie',
+    label: 'Aftermovie & Teaser',
+    // school: 'SMA Islam Terpadu Al-Azhar',
+    duration: '02:45',
+    image: 'FOTO_HALAMAN 2/6.jpg.jpeg',
+    description: 'Energi malam puncak kelulusan dan momen yang layak dikenang.',
+    video: 'https://www.youtube.com/watch?v=kI3fHLCN3N4'
+  },
+  {
+    title: 'A Night to Remember',
+    category: 'aftermovie',
+    label: 'Aftermovie & Teaser',
+    // school: 'SMA Islam Terpadu Al-Azhar',
+    duration: '02:45',
+    image: 'FOTO_HALAMAN 2/6.jpg.jpeg',
+    description: 'Energi malam puncak kelulusan dan momen yang layak dikenang.',
+    video: 'https://www.youtube.com/watch?v=uhvpUADr1ng'
   }
 ];
 const $ = (s, p = document) => p.querySelector(s), $$ = (s, p = document) => [...p.querySelectorAll(s)];
