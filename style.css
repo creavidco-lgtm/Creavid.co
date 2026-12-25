@@ -830,7 +830,7 @@ img {
 .about-image {
   position: absolute;
   inset: 0;
-  background: linear-gradient(0deg, #090b18bb, transparent 70%), url('assets/project-1.jpg') center/cover;
+  background: linear-gradient(0deg, #090b18bb, transparent 70%), url('FOTO_HALAMAN 2/1.jpg.jpeg') center/cover;
   filter: saturate(.7)
 }
 
@@ -2969,14 +2969,15 @@ html.lenis body {
 .cve-feature-film {
   position: relative;
   aspect-ratio: 2.08;
-  background: linear-gradient(180deg, #2a3040 0%, #191c30 42%, #0a0b14 96%);
-  border: 1px solid #272a38;
+  background: linear-gradient(180deg, #2a3040 0%, #191c30 42%, #0a0b14 100%);
+  /* border: 1px solid #272a38; */
   border-bottom-color: transparent;
   border-radius: 14px;
   overflow: hidden;
   isolation: isolate;
   min-width: 0;
   margin-bottom: clamp(38px, 5.1vw, 72px);
+  box-shadow: 0 30px 54px -38px rgba(116, 84, 255, .42);
 }
 
 .cve-feature-film.has-poster {
@@ -2997,7 +2998,7 @@ html.lenis body {
   font: inherit;
   color: var(--white);
   padding: clamp(16px, 2vw, 29px);
-  background: linear-gradient(180deg, #0a0b1450, transparent 26%, transparent 55%, #0a0b14df);
+  background: linear-gradient(180deg, #0a0b1450 0%, transparent 26%, transparent 55%, #0a0b14 100%);
   text-align: left;
 }
 
@@ -3381,7 +3382,7 @@ html.lenis body {
    ================================================================ */
 @font-face {
   font-family: 'CVE Bebas Neue';
-  src: url('assets/fonts/BebasNeue-Regular.ttf') format('truetype');
+  src: url('fonts/BebasNeue-Regular.ttf') format('truetype');
   font-weight: 400;
   font-display: swap;
 }
