@@ -143,7 +143,7 @@ function formatVideoDuration(seconds) {
   const hours = Math.floor(minutes / 60);
   return hours
     ? hours + ':' + String(minutes % 60).padStart(2, '0') + ':' + secondsPart
-    : minutes + ':' + secondsPart;
+    : String(minutes).padStart(2, '0') + ':' + secondsPart;
 }
 const youtubeTitleCache = new Map();
 function updateYouTubeTitle(videoId, title) {
@@ -271,6 +271,7 @@ function updateVideoDuration(videoId, seconds) {
   const featureDuration = feature && $('.cve-feature-duration', feature);
   if (feature?.dataset.videoSrc && youtubeVideoId(feature.dataset.videoSrc) === videoId && featureDuration) {
     featureDuration.textContent = formatted;
+    featureDuration.hidden = false;
   }
   const activeProject = projects.find(project => youtubeVideoId(project.video) === videoId);
   if (dialog?.open && activeProject && $('#dialogTitle')?.textContent === activeProject.title) {
@@ -303,8 +304,8 @@ function loadProjectDurations() {
   const key = 'youtube-metadata-player';
   youtubeMetadataPlayerPromise = loadYouTubeIframeAPI().then(YT => new Promise(resolve => {
     const feature = $('.cve-feature-film');
-    const videoIds = [...projects.map(project => youtubeVideoId(project.video)),
-      youtubeVideoId(feature?.dataset.videoSrc || '')]
+    const videoIds = [youtubeVideoId(feature?.dataset.videoSrc || ''),
+      ...projects.map(project => youtubeVideoId(project.video))]
       .filter((videoId, index, ids) => videoId && ids.indexOf(videoId) === index);
     const host = document.createElement('div');
     host.setAttribute('aria-hidden', 'true');
@@ -355,7 +356,7 @@ function loadProjectDurations() {
         onStateChange: readCurrentDuration,
         onError: event => {
           const request = activeDurationRequests.get(key);
-          if (!request || youtubeVideoId(event.target.getVideoUrl()) !== request.videoId) return;
+          if (!request) return;
           request.completed = true;
           clearTimeout(timeout);
           console.warn('Durasi video YouTube tidak dapat diperbarui:', event.data);
@@ -370,8 +371,15 @@ function loadProjectDurations() {
   });
   return youtubeMetadataPlayerPromise;
 }
+function setVideoMusicDucking(frame, active) {
+  document.dispatchEvent(new CustomEvent('cve:video-playback', {
+    detail: { source: frame.id || frame.className, active }
+  }));
+}
 function openYouTubeVideo(frame, url) {
   const videoId = youtubeVideoId(url);
+  if (!videoId) throw new Error('URL YouTube tidak berisi ID video.');
+  setVideoMusicDucking(frame, true);
   const key = frame.id || frame.className;
   const request = { videoId };
   activeDurationRequests.set(key, request);
@@ -408,12 +416,25 @@ function openYouTubeVideo(frame, url) {
           const currentRequest = activeDurationRequests.get(key);
           if (currentRequest && youtubeVideoId(event.target.getVideoUrl()) === currentRequest.videoId) {
             readVideoDuration(event.target, key, currentRequest);
+            if (event.data === YT.PlayerState.PLAYING) setVideoMusicDucking(frame, true);
+            else if (event.data === YT.PlayerState.PAUSED || event.data === YT.PlayerState.ENDED) {
+              setVideoMusicDucking(frame, false);
+            }
+          }
+        },
+        onError: event => {
+          const currentRequest = activeDurationRequests.get(key);
+          if (currentRequest && youtubeVideoId(event.target.getVideoUrl()) === currentRequest.videoId) {
+            setVideoMusicDucking(frame, false);
           }
         }
       }
     });
     youtubePlayers.set(key, newPlayer);
-  }).catch(error => console.error('Durasi video YouTube tidak dapat diperbarui.', error));
+  }).catch(error => {
+    if (activeDurationRequests.get(key) === request) setVideoMusicDucking(frame, false);
+    console.error('Durasi video YouTube tidak dapat diperbarui.', error);
+  });
 }
 function loadYoutubeThumbnail(image, videoURL, fallback = '', onLoad) {
   const videoId = youtubeVideoId(videoURL);
@@ -546,9 +567,10 @@ $$('dialog').forEach(d => {
     if (lastTrigger) lastTrigger.focus();
     if (d.id === 'videoDialog') {
       const frame = $('#videoFrame');
+      setVideoMusicDucking(frame, false);
       activeDurationRequests.delete(frame.id);
       const player = youtubePlayers.get(frame.id);
-      if (player) player.stopVideo();
+      if (typeof player?.stopVideo === 'function') player.stopVideo();
       else frame.src = '';
     }
   });
@@ -1083,7 +1105,12 @@ $$('[data-info-dialog]').forEach(button => button.addEventListener('click', () =
    ================================================================ */
 (() => {
   const pref = matchMedia('(prefers-reduced-motion: reduce)');
-  const config = { duration: .68, cardDuration: .62, cardStagger: .035, titleStagger: .045, offset: 15, scale: .995 };
+  let openingPending = document.documentElement.classList.contains('cve-opening-pending');
+  const config = {
+    duration: .68, cardDuration: .62, cardStagger: .085,
+    itemStagger: .075, titleDuration: .66, titleStagger: .055,
+    titleMaxStagger: .28, offset: 15, scale: .995
+  };
   const registry = new Map();
   const titleSelector = '.cve-studio-copy h2,.cve-showreel-title,.cve-production-heading h2,.cve-partners-heading h2,.cve-bts-heading h2,.cve-closing h2';
   const cardSelector = '.project,.cve-production-item,.cve-partner-cell,.cve-bts-card,.cve-bts-service';
@@ -1109,7 +1136,7 @@ $$('[data-info-dialog]').forEach(button => button.addEventListener('click', () =
       for (const word of node.textContent.split(/(\s+)/).filter(Boolean)) {
         if (/^\s+$/.test(word)) { frag.append(document.createTextNode(word)); continue; }
         const span = document.createElement('span'); span.className = 'cve-reveal-word'; span.setAttribute('aria-hidden', 'true');
-        span.style.setProperty('--cve-word-delay', Math.min(i++ * config.titleStagger, .24) + 's');
+        span.style.setProperty('--cve-word-delay', Math.min(i++ * config.titleStagger, config.titleMaxStagger) + 's');
         span.textContent = word; frag.append(span);
       }
       node.replaceWith(frag);
@@ -1122,14 +1149,16 @@ $$('[data-info-dialog]').forEach(button => button.addEventListener('click', () =
     item.el.dataset[item.key] = state;
   }
   function enter(item) {
-    if (item.state !== 'pending') return;
+    if (openingPending || item.state !== 'pending') return;
     if (pref.matches) { setState(item, 'complete'); return; }
     setState(item, 'entered');
     // A reveal runs to completion, independent of speed/direction of scroll.
     item.timer = setTimeout(() => {
       setState(item, 'complete');
       if (item.el.getBoundingClientRect().top > innerHeight + 180) setState(item, 'pending');
-    }, item.title ? 950 : Math.ceil((item.card ? config.cardDuration : config.duration) * 1000 + item.delay * 1000 + 70));
+    }, Math.ceil((item.title
+      ? config.titleDuration + config.titleMaxStagger
+      : item.card ? config.cardDuration : config.duration) * 1000 + item.delay * 1000 + 70));
   }
   function reconcile(item, r, H) {
     if (pref.matches) { setState(item, 'complete'); return; }
@@ -1154,12 +1183,20 @@ $$('[data-info-dialog]').forEach(button => button.addEventListener('click', () =
     for (const [item, r] of readings) reconcile(item, r, H);
   }
   function schedule() { if (!frame) frame = requestAnimationFrame(update); }
+  document.addEventListener('cve:opening-complete', () => {
+    openingPending = false;
+    update();
+  }, { once: true });
   function register(el, title) {
     if (registry.has(el)) return;
     if (title) splitTitle(el);
     const card = el.matches(cardSelector);
     const siblings = card ? [...el.parentElement.children].filter(n => n.matches(cardSelector)) : [];
-    const delay = card ? (siblings.indexOf(el) % 6) * config.cardStagger : el.matches('p') ? .035 : 0;
+    const sequence = [...el.parentElement.children].filter(sibling =>
+      sibling.matches(targetSelector) || sibling.matches(titleSelector));
+    const delay = card
+      ? (siblings.indexOf(el) % 6) * config.cardStagger
+      : Math.min(Math.max(0, sequence.indexOf(el)) * config.itemStagger, config.titleMaxStagger);
     el.style.setProperty('--cve-reveal-delay', delay + 's');
     el.style.setProperty('--cve-reveal-time', (card ? config.cardDuration : config.duration) + 's');
     el.style.setProperty('--cve-reveal-y', config.offset + 'px');
@@ -1178,7 +1215,7 @@ $$('[data-info-dialog]').forEach(button => button.addEventListener('click', () =
   if (!observer) addEventListener('scroll', schedule, { passive: true });
   addEventListener('resize', schedule, { passive: true });
   pref.addEventListener?.('change', schedule);
-  document.addEventListener('focusin', e => { const el = e.target.closest?.('[data-cve-reveal],[data-cve-title]'); const item = registry.get(el); if (item && item.state !== 'complete') setState(item, 'complete'); });
+  document.addEventListener('focusin', e => { const el = e.target.closest?.('[data-cve-reveal],[data-cve-title]'); const item = registry.get(el); if (!openingPending && item && item.state !== 'complete') setState(item, 'complete'); });
   installCinematicReveals();
 })();
 
@@ -1196,6 +1233,7 @@ $$('[data-info-dialog]').forEach(button => button.addEventListener('click', () =
   if (glyphs.length !== 3) return;
   const orbits = Array.from(stage.querySelectorAll('.cve-morph-orbit')).map((el, i) => ({ el, i, points: [] }));
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+  let openingPending = document.documentElement.classList.contains('cve-opening-pending');
   // ================================================================
   // EDIT DI SINI : PENGATURAN UTAMA EFEK PARTIKEL
   // ================================================================
@@ -1463,7 +1501,11 @@ $$('[data-info-dialog]').forEach(button => button.addEventListener('click', () =
     return { begin, finish, center };
   }
   // Native scroll owns the timeline; no input capture, queue or minimum duration.
-  function wake() { if (ready && !frame && !document.hidden && !reduced.matches) frame = requestAnimationFrame(tick); }
+  function wake() { if (ready && !openingPending && !frame && !document.hidden && !reduced.matches) frame = requestAnimationFrame(tick); }
+  document.addEventListener('cve:opening-complete', () => {
+    openingPending = false;
+    wake();
+  }, { once: true });
   function prepare(surface, ox, oy) {
     const ctx = surface.ctx; ctx.setTransform(surface.el.width / surface.w, 0, 0, surface.el.height / surface.h, 0, 0); ctx.clearRect(0, 0, surface.w, surface.h); ctx.translate(-ox, -oy); return ctx;
   }
@@ -1821,6 +1863,7 @@ $$('[data-info-dialog]').forEach(button => button.addEventListener('click', () =
   // Click/tap langsung mengaktifkan bunyi AF; preferensi OFF lama tidak berlaku.
   // Waveform soft-30 sudah diperkecil agar volume konsisten di perangkat mobile.
   document.addEventListener('click', e => {
+    if (e.target.closest?.('.cve-opening-intro')) return;
     if (!e.isTrusted || e.detail === 0 || e.button !== 0) return;
     if (performance.now() - lastBeep > 110) {
       lastBeep = performance.now();
