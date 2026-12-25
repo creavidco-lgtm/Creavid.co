@@ -1302,6 +1302,7 @@ textarea:focus {
 
 .cve-video-details {
   display: flex;
+  flex-wrap: wrap;
   align-items: baseline;
   gap: 14px;
   min-width: 0;
@@ -1327,6 +1328,21 @@ textarea:focus {
   font-size: 11px;
   letter-spacing: .08em;
   text-transform: uppercase;
+}
+
+.cve-video-description {
+  display: -webkit-box;
+  flex: 0 0 100%;
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.45;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.cve-video-description[hidden] {
+  display: none;
 }
 
 .cve-video-actions {
@@ -1421,6 +1437,11 @@ textarea:focus {
   .cve-video-school {
     max-width: 100%;
     font-size: 10px;
+  }
+
+  .cve-video-description {
+    flex-basis: auto;
+    width: 100%;
   }
 
   .cve-video-actions {
@@ -5579,6 +5600,84 @@ body {
   animation: cve-hero-line-in .62s cubic-bezier(.22, 1, .36, 1) both;
 }
 
+html.cve-opening-pending body * {
+  animation-play-state: paused !important;
+}
+
+html.cve-opening-pending body > :not(.cve-opening-intro):not(audio) {
+  visibility: hidden;
+}
+
+html.cve-opening-revealing body > header {
+  animation: cve-opening-page-in .62s cubic-bezier(.22, 1, .36, 1) both;
+}
+
+html.cve-opening-revealing body > main {
+  animation: cve-opening-page-in .76s cubic-bezier(.22, 1, .36, 1) both;
+}
+
+html.cve-opening-revealing .cve-season,
+html.cve-opening-revealing .cve-hero-title,
+html.cve-opening-revealing .cve-hero-description,
+html.cve-opening-revealing .cve-actions .btn,
+html.cve-opening-revealing .cve-logo-media,
+html.cve-opening-revealing .cve-hero-stats {
+  animation: cve-opening-item-in .76s cubic-bezier(.22, 1, .36, 1) var(--cve-opening-delay, 0s) both;
+}
+
+html.cve-opening-revealing .cve-season {
+  --cve-opening-delay: .04s;
+}
+
+html.cve-opening-revealing .cve-hero-title {
+  --cve-opening-delay: .15s;
+}
+
+html.cve-opening-revealing .cve-hero-title .cve-title-line {
+  animation-delay: .17s;
+}
+
+html.cve-opening-revealing .cve-hero-title .cve-title-line + .cve-title-line {
+  animation-delay: .27s;
+}
+
+html.cve-opening-revealing .cve-hero-description {
+  --cve-opening-delay: .36s;
+}
+
+html.cve-opening-revealing .cve-actions .btn:first-child {
+  --cve-opening-delay: .48s;
+}
+
+html.cve-opening-revealing .cve-actions .btn:last-child {
+  --cve-opening-delay: .58s;
+}
+
+html.cve-opening-revealing .cve-logo-media {
+  --cve-opening-delay: .23s;
+}
+
+html.cve-opening-revealing .cve-hero-stats {
+  --cve-opening-delay: .54s;
+}
+
+@keyframes cve-opening-page-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes cve-opening-item-in {
+  from {
+    opacity: 0;
+    translate: 0 12px;
+  }
+
+  to {
+    opacity: 1;
+    translate: 0 0;
+  }
+}
+
 .cve-hero-title .cve-title-line+.cve-title-line {
   animation-delay: .075s;
 }
@@ -5649,6 +5748,24 @@ body {
 
   .cve-closing-wave i:nth-child(3) {
     background: radial-gradient(ellipse, rgba(26, 109, 242, .15), transparent 70%);
+  }
+}
+
+@media(prefers-reduced-motion:reduce) {
+  html.cve-opening-revealing body > header,
+  html.cve-opening-revealing body > main,
+  html.cve-opening-revealing .cve-season,
+  html.cve-opening-revealing .cve-hero-title,
+  html.cve-opening-revealing .cve-hero-title .cve-title-line,
+  html.cve-opening-revealing .cve-hero-description,
+  html.cve-opening-revealing .cve-actions .btn,
+  html.cve-opening-revealing .cve-logo-media,
+  html.cve-opening-revealing .cve-hero-stats,
+  .cve-hero-title .cve-title-line {
+    animation: none !important;
+    opacity: 1 !important;
+    translate: none !important;
+    transform: none !important;
   }
 }
 
