@@ -1,13 +1,15 @@
 
 // ===== 01. DATA PORTOFOLIO — ubah video: setelah link tersedia =====
 // EDIT DI SINI: PORTOFOLIO — video: URL YouTube; image: foto fallback jika thumbnail YouTube gagal.
-
+// Satu objek = satu kartu. Tambah salinan objek untuk proyek baru.
+// Isi dengan YouTube Data API v3 key yang dibatasi ke domain website.
+const YOUTUBE_DATA_API_KEY = '';
 const projects = [
   {
     title: 'CHOVEGRANT',
     category: 'documentary',
     label: 'Graduation Documentary',
-    // school: 'SMA Insan Cendekia Syech Yusuf 2026',
+    school: 'By Creavid.co',
     duration: '15:40',
     image: 'FOTO_HALAMAN 2/1.jpg.jpeg',
     description: 'Satu tujuan, sejuta impian. Sebuah cerita tentang perjalanan dan perpisahan angkatan.',
@@ -17,7 +19,7 @@ const projects = [
     title: 'The Story Begins Here',
     category: 'aftermovie',
     label: 'Aftermovie & Teaser',
-    // school: 'SMA Insan Cendekia Syech Yusuf 2026',
+    school: 'By Creavid.co',
     duration: '03:25',
     image: 'FOTO_HALAMAN 2/2.jpg.jpeg',
     description: 'Prolog perjalanan satu masa, dikemas dalam visual sinematik.',
@@ -27,7 +29,7 @@ const projects = [
     title: 'Our Journey — Our Story',
     category: 'yearbook',
     label: 'Yearbook Film',
-    // school: 'SMA Insan Cendekia Syech Yusuf 2026',
+    school: 'By Creavid.co',
     duration: '08:50',
     image: 'FOTO_HALAMAN 2/3.jpg.jpeg',
     description: 'Jejak langkah tiga tahun bersama dalam sebuah film yearbook.',
@@ -37,7 +39,7 @@ const projects = [
     title: 'ASTRA 2026: Beyond Horizon',
     category: 'yearbook',
     label: 'Yearbook Film',
-    // school: 'SMAN Unggulan Nusantara',
+    school: 'By Creavid.co',
     duration: '06:15',
     image: 'FOTO_HALAMAN 2/4.jpg.jpeg',
     description: 'Cinematic yearbook motion yang merayakan kebersamaan.',
@@ -47,7 +49,7 @@ const projects = [
     title: 'A Night to Remember',
     category: 'aftermovie',
     label: 'Aftermovie & Teaser',
-    // school: 'SMA Islam Terpadu Al-Azhar',
+    school: 'By Creavid.co',
     duration: '02:45',
     image: 'FOTO_HALAMAN 2/6.jpg.jpeg',
     description: 'Energi malam puncak kelulusan dan momen yang layak dikenang.',
@@ -57,7 +59,7 @@ const projects = [
     title: 'A Night to Remember',
     category: 'aftermovie',
     label: 'Aftermovie & Teaser',
-    // school: 'SMA Islam Terpadu Al-Azhar',
+    school: 'By Creavid.co',
     duration: '02:45',
     image: 'FOTO_HALAMAN 2/6.jpg.jpeg',
     description: 'Energi malam puncak kelulusan dan momen yang layak dikenang.',
@@ -67,7 +69,7 @@ const projects = [
     title: 'A Night to Remember',
     category: 'aftermovie',
     label: 'Aftermovie & Teaser',
-    // school: 'SMA Islam Terpadu Al-Azhar',
+    school: 'By Creavid.co',
     duration: '02:45',
     image: 'FOTO_HALAMAN 2/6.jpg.jpeg',
     description: 'Energi malam puncak kelulusan dan momen yang layak dikenang.',
@@ -77,7 +79,7 @@ const projects = [
     title: 'A Night to Remember',
     category: 'aftermovie',
     label: 'Aftermovie & Teaser',
-    // school: 'SMA Islam Terpadu Al-Azhar',
+    school: 'By Creavid.co',
     duration: '02:45',
     image: 'FOTO_HALAMAN 2/6.jpg.jpeg',
     description: 'Energi malam puncak kelulusan dan momen yang layak dikenang.',
@@ -94,6 +96,7 @@ function observe() { installCinematicReveals(); }
 const workGrid = $('#workGrid'), dialog = $('#projectDialog');
 let lastTrigger;
 let currentVideoIndex = 0;
+let activeProjectDetails = null;
 function youtubeVideoId(url) {
   const parsed = new URL(url, location.href);
   const hostname = parsed.hostname.toLowerCase();
@@ -147,7 +150,6 @@ function updateYouTubeTitle(videoId, title) {
   if (!videoId || !title) return;
   youtubeTitleCache.set(videoId, title);
   const matchingProjects = projects.filter(project => youtubeVideoId(project.video) === videoId);
-  const previousTitles = new Map(matchingProjects.map(project => [project, project.title]));
   projects.forEach(project => {
     if (youtubeVideoId(project.video) !== videoId) return;
     project.title = title;
@@ -172,7 +174,7 @@ function updateYouTubeTitle(videoId, title) {
   }
   if (dialog?.open) {
     const dialogTitle = $('#dialogTitle');
-    if (dialogTitle && matchingProjects.some(project => dialogTitle.textContent === previousTitles.get(project))) {
+    if (dialogTitle && matchingProjects.includes(activeProjectDetails)) {
       dialogTitle.textContent = title;
     }
   }
@@ -200,6 +202,59 @@ async function loadYouTubeTitle(videoURL) {
     console.warn('Judul video YouTube tidak dapat diperbarui.', error);
     return '';
   }
+}
+const youtubeDescriptionCache = new Map();
+const youtubeDescriptionRequests = new Map();
+function updateYouTubeDescription(videoId, description) {
+  const matchingProjects = projects.filter(project => youtubeVideoId(project.video) === videoId);
+  matchingProjects.forEach(project => {
+    project.description = description;
+  });
+  if ($('#videoDialog')?.open && matchingProjects.includes(projects[currentVideoIndex])) {
+    const videoDescription = $('#videoDescription');
+    videoDescription.textContent = description;
+    videoDescription.hidden = !description;
+  }
+  if (dialog?.open && matchingProjects.includes(activeProjectDetails)) {
+    const descriptionElement = $('#dialogDescription');
+    descriptionElement.textContent = description;
+    descriptionElement.hidden = !description;
+  }
+}
+function loadYouTubeDescription(videoURL) {
+  const videoId = youtubeVideoId(videoURL);
+  if (!videoId || !YOUTUBE_DATA_API_KEY) return Promise.resolve('');
+  if (youtubeDescriptionCache.has(videoId)) {
+    const description = youtubeDescriptionCache.get(videoId);
+    updateYouTubeDescription(videoId, description);
+    return Promise.resolve(description);
+  }
+  if (youtubeDescriptionRequests.has(videoId)) return youtubeDescriptionRequests.get(videoId);
+
+  const request = (async () => {
+    try {
+      const params = new URLSearchParams({
+        part: 'snippet',
+        id: videoId,
+        key: YOUTUBE_DATA_API_KEY
+      });
+      const response = await fetch('https://www.googleapis.com/youtube/v3/videos?' + params);
+      if (!response.ok) throw new Error('YouTube Data API returned HTTP ' + response.status + '.');
+      const data = await response.json();
+      const snippet = data.items?.[0]?.snippet;
+      const title = typeof snippet?.title === 'string' ? snippet.title.trim() : '';
+      const description = typeof snippet?.description === 'string' ? snippet.description.trim() : '';
+      if (title) updateYouTubeTitle(videoId, title);
+      youtubeDescriptionCache.set(videoId, description);
+      updateYouTubeDescription(videoId, description);
+      return description;
+    } catch (error) {
+      console.warn('Deskripsi video YouTube tidak dapat diperbarui.', error);
+      return '';
+    }
+  })();
+  youtubeDescriptionRequests.set(videoId, request);
+  return request;
 }
 const youtubeDurationCache = new Map();
 function updateVideoDuration(videoId, seconds) {
@@ -394,7 +449,12 @@ function loadVideoProject(index) {
   loadYouTubeTitle(project.video);
   $('#videoCounter').textContent = String(index + 1).padStart(2, '0') + ' / ' + String(projects.length).padStart(2, '0');
   $('#videoTitle').textContent = project.title;
-  $('#videoSchool').textContent = project.school;
+  const school = project.school || '';
+  $('#videoSchool').textContent = school;
+  $('#videoSchool').hidden = !school;
+  const description = project.description || '';
+  $('#videoDescription').textContent = description;
+  $('#videoDescription').hidden = !description;
   $('.cve-video-prev').disabled = index === 0;
   $('.cve-video-next').disabled = index === projects.length - 1;
 }
@@ -408,15 +468,19 @@ function openVideo(project, trigger) {
 }
 function openProject(project, trigger) {
   lastTrigger = trigger;
+  activeProjectDetails = project;
   $('#dialogImage').style.backgroundImage = `url("${project.image}")`;
   $('#dialogCategory').textContent = [project.label, project.duration].filter(Boolean).join(' / ');
   $('#dialogTitle').textContent = project.title;
-  $('#dialogSchool').textContent = project.school;
-  $('#dialogDescription').textContent = project.description;
+  const school = project.school || '';
+  $('#dialogSchool').textContent = school;
+  $('#dialogSchool').hidden = !school;
+  const description = project.description || '';
+  $('#dialogDescription').textContent = description;
+  $('#dialogDescription').hidden = !description;
   const link = $('#dialogVideo');
   link.hidden = !project.video;
   $('#videoNote').hidden = !!project.video;
-  if (project.video) link.href = project.video;
   dialog.showModal();
 }
 function renderProjects(filter = 'all') {
@@ -438,7 +502,9 @@ function renderProjects(filter = 'all') {
     const copy = document.createElement('div');
     const h = document.createElement('h3'); h.textContent = project.title;
     project.titleElement = h;
-    const school = document.createElement('p'); school.textContent = project.school;
+    const school = document.createElement('p');
+    school.textContent = project.school || '';
+    school.hidden = !project.school;
     copy.append(h, school);
     const duration = document.createElement('span');
     duration.className = 'project-duration';
@@ -448,6 +514,7 @@ function renderProjects(filter = 'all') {
     card.addEventListener('click', () => openVideo(project, card));
     workGrid.append(card);
     loadYouTubeTitle(project.video);
+    loadYouTubeDescription(project.video);
   });
   loadProjectDurations();
   workGrid.scrollLeft = 0;
@@ -461,6 +528,12 @@ $$('button[data-filter]').forEach(btn => btn.addEventListener('click', () => {
   renderProjects(btn.dataset.filter);
 }));
 renderProjects();
+$('#dialogVideo')?.addEventListener('click', () => {
+  const project = activeProjectDetails;
+  if (!project?.video) return;
+  dialog.close();
+  openVideo(project, lastTrigger);
+});
 $$('dialog').forEach(d => {
   $('.dialog-close', d)?.addEventListener('click', () => d.close());
   d.addEventListener('click', e => {
