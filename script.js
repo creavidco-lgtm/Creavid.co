@@ -12,7 +12,7 @@ const projects = [
     duration: '15:40',
     image: 'FOTO_HALAMAN 2/1.jpg.jpeg',
     description: 'Satu tujuan, sejuta impian. Sebuah cerita tentang perjalanan dan perpisahan angkatan.',
-    video: 'https://www.youtube.com/watch?v=NbmZF89UOaw&list=RDC2AFd1PLsF8&index=27'
+    video: 'https://drive.google.com/file/d/1Cfw4KJ9rqHL2aOu0We_FK8OkUTjqeAY-/view?usp=sharing'
   },
   {
     title: 'The Story Begins Here',
