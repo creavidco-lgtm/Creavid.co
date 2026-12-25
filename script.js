@@ -126,6 +126,8 @@ const youtubeTitleCache = new Map();
 function updateYouTubeTitle(videoId, title) {
   if (!videoId || !title) return;
   youtubeTitleCache.set(videoId, title);
+  const matchingProjects = projects.filter(project => youtubeVideoId(project.video) === videoId);
+  const previousTitles = new Map(matchingProjects.map(project => [project, project.title]));
   projects.forEach(project => {
     if (youtubeVideoId(project.video) !== videoId) return;
     project.title = title;
@@ -150,9 +152,8 @@ function updateYouTubeTitle(videoId, title) {
   }
   if (dialog?.open) {
     const dialogTitle = $('#dialogTitle');
-    if (dialogTitle) {
-      const activeProject = projects.find(project => project.title === title);
-      if (activeProject) dialogTitle.textContent = title;
+    if (dialogTitle && matchingProjects.some(project => dialogTitle.textContent === previousTitles.get(project))) {
+      dialogTitle.textContent = title;
     }
   }
 }
@@ -180,8 +181,10 @@ async function loadYouTubeTitle(videoURL) {
     return '';
   }
 }
+const youtubeDurationCache = new Map();
 function updateVideoDuration(videoId, seconds) {
   const formatted = formatVideoDuration(seconds);
+  youtubeDurationCache.set(videoId, formatted);
   projects.forEach(project => {
     if (youtubeVideoId(project.video) !== videoId) return;
     project.duration = formatted;
@@ -194,11 +197,16 @@ function updateVideoDuration(videoId, seconds) {
   if (feature?.dataset.videoSrc && youtubeVideoId(feature.dataset.videoSrc) === videoId && featureDuration) {
     featureDuration.textContent = formatted;
   }
+  const activeProject = projects.find(project => youtubeVideoId(project.video) === videoId);
+  if (dialog?.open && activeProject && $('#dialogTitle')?.textContent === activeProject.title) {
+    $('#dialogCategory').textContent = [activeProject.label, formatted].filter(Boolean).join(' / ');
+  }
 }
-function readVideoDuration(player, key, request, attempt = 0) {
+function readVideoDuration(player, key, request, attempt = 0, onDuration) {
+  if (request.completed) return;
   if (activeDurationRequests.get(key) !== request) return;
   if (youtubeVideoId(player.getVideoUrl()) !== request.videoId) {
-    if (attempt < 40) setTimeout(() => readVideoDuration(player, key, request, attempt + 1), 250);
+    if (attempt < 40) setTimeout(() => readVideoDuration(player, key, request, attempt + 1, onDuration), 250);
     return;
   }
   const videoData = typeof player.getVideoData === 'function' ? player.getVideoData() : null;
@@ -206,9 +214,86 @@ function readVideoDuration(player, key, request, attempt = 0) {
   const seconds = player.getDuration();
   if (seconds > 0) {
     updateVideoDuration(request.videoId, seconds);
+    if (onDuration) {
+      request.completed = true;
+      onDuration();
+    }
     return;
   }
-  if (attempt < 40) setTimeout(() => readVideoDuration(player, key, request, attempt + 1), 250);
+  if (attempt < 40) setTimeout(() => readVideoDuration(player, key, request, attempt + 1, onDuration), 250);
+}
+let youtubeMetadataPlayerPromise;
+function loadProjectDurations() {
+  if (youtubeMetadataPlayerPromise) return youtubeMetadataPlayerPromise;
+  const key = 'youtube-metadata-player';
+  youtubeMetadataPlayerPromise = loadYouTubeIframeAPI().then(YT => new Promise(resolve => {
+    const feature = $('.cve-feature-film');
+    const videoIds = [...projects.map(project => youtubeVideoId(project.video)),
+      youtubeVideoId(feature?.dataset.videoSrc || '')]
+      .filter((videoId, index, ids) => videoId && ids.indexOf(videoId) === index);
+    const host = document.createElement('div');
+    host.setAttribute('aria-hidden', 'true');
+    host.style.cssText = 'position:fixed;left:-10000px;top:0;width:1px;height:1px;overflow:hidden;pointer-events:none';
+    document.body.append(host);
+
+    let player;
+    let projectIndex = 0;
+    let timeout;
+    const cueNextProject = () => {
+      clearTimeout(timeout);
+      while (projectIndex < videoIds.length && youtubeDurationCache.has(videoIds[projectIndex])) {
+        projectIndex++;
+      }
+      if (projectIndex >= videoIds.length) {
+        activeDurationRequests.delete(key);
+        resolve();
+        return;
+      }
+
+      const request = { videoId: videoIds[projectIndex], completed: false };
+      activeDurationRequests.set(key, request);
+      timeout = setTimeout(() => {
+        if (activeDurationRequests.get(key) !== request) return;
+        request.completed = true;
+        console.warn('Durasi video YouTube tidak dapat diperbarui:', request.videoId);
+        projectIndex++;
+        cueNextProject();
+      }, 11000);
+      player.cueVideoById(request.videoId);
+    };
+    const readCurrentDuration = event => {
+      const request = activeDurationRequests.get(key);
+      if (!request) return;
+      readVideoDuration(event.target, key, request, 0, () => {
+        clearTimeout(timeout);
+        projectIndex++;
+        cueNextProject();
+      });
+    };
+
+    player = new YT.Player(host, {
+      height: '1',
+      width: '1',
+      playerVars: { autoplay: 0, controls: 0, playsinline: 1 },
+      events: {
+        onReady: cueNextProject,
+        onStateChange: readCurrentDuration,
+        onError: event => {
+          const request = activeDurationRequests.get(key);
+          if (!request || youtubeVideoId(event.target.getVideoUrl()) !== request.videoId) return;
+          request.completed = true;
+          clearTimeout(timeout);
+          console.warn('Durasi video YouTube tidak dapat diperbarui:', event.data);
+          projectIndex++;
+          cueNextProject();
+        }
+      }
+    });
+  })).catch(error => {
+    youtubeMetadataPlayerPromise = null;
+    console.warn('Durasi video YouTube tidak dapat diperbarui.', error);
+  });
+  return youtubeMetadataPlayerPromise;
 }
 function openYouTubeVideo(frame, url) {
   const videoId = youtubeVideoId(url);
@@ -344,6 +429,7 @@ function renderProjects(filter = 'all') {
     workGrid.append(card);
     loadYouTubeTitle(project.video);
   });
+  loadProjectDurations();
   workGrid.scrollLeft = 0;
   observe();
 }
