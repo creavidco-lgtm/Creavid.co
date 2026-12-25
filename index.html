@@ -1,12 +1,12 @@
 <!doctype html>
 <html lang="id">
-
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="theme-color" content="#0a0b14">
   <meta name="description" content="Creavid.co — studio film dokumenter sekolah, yearbook dan graduation aftermovie.">
   <title>Creavid.co — Every generation has a story</title>
+  <script>document.documentElement.classList.add('cve-opening-pending');</script>
   <link rel="icon" href="https://creavidco-lgtm.github.io/Galerry/media/logo.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -14,10 +14,16 @@
     href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Space+Grotesk:wght@500;600;700&display=swap"
     rel="stylesheet">
   <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="opening-intro.css">
+  <script defer src="opening-intro.js"></script>
   <script defer src="script.js"></script>
 </head>
 
 <body>
+  <div class="cve-opening-intro" id="cve-opening-intro" aria-hidden="true" hidden>
+    <canvas id="cve-opening-canvas"></canvas>
+  </div>
+  <audio id="cve-opening-audio" src="assets/intro/intro-music.mp3" preload="auto" playsinline loop></audio>
   <!-- Ambient gradient: background transparan, bergerak pelan di semua section. -->
   <div class="cve-ambient-gradient" aria-hidden="true"></div>
   <!-- EDIT DI SINI: SUARA AUTOFOCUS ORIGINAL (focus-beep.wav disimpan; versi audible hanya dinaikkan amplitudonya). -->
@@ -31,7 +37,7 @@
   <header class="header cve-header" id="header">
     <div class="nav shell">
       <a class="brand" href="#home" aria-label="Creavid beranda">
-        <span class="cve-brand-mark"><img src="logo.png" alt=""></span>
+        <span class="cve-brand-mark"><img src="assets/intro/creavid-logo.png" alt=""></span>
         <span>Creavid.co<small>VENDOR VIDEO ANGKATAN</small></span>
       </a>
       <nav id="navLinks" aria-label="Navigasi utama">
@@ -283,8 +289,8 @@
           referrerpolicy="strict-origin-when-cross-origin" hidden></iframe>
         <button class="cve-feature-play" type="button" aria-label="Putar film CHOVEGRANT">
           <span class="cve-feature-top">
-            <span class="cve-feature-tag">Graduation Documentary</span>
-            <span class="cve-feature-duration">--:--</span>
+            <!-- <span class="cve-feature-tag">Graduation Documentary</span> -->
+            <span class="cve-feature-duration" hidden>--:--</span>
           </span>
           <span class="cve-play-icon" aria-hidden="true">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round"
