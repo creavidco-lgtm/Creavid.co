@@ -1,7 +1,7 @@
 'use strict';
 
 // ===== 01. DATA PORTOFOLIO — ubah video: setelah link tersedia =====
-// EDIT DI SINI: PORTOFOLIO — video: URL YouTube; image: foto fallback jika thumbnail YouTube gagal.
+// EDIT DI SINI: PORTOFOLIO — video: URL YouTube; image: fallback thumbnail; durasi diambil saat video dibuka.
 // Satu objek = satu kartu. Tambah salinan objek untuk proyek baru.
 const projects = [
   {
@@ -9,60 +9,60 @@ const projects = [
     category: 'documentary',
     label: 'Graduation Documentary',
     school: 'SMA Insan Cendekia Syech Yusuf 2026',
-    duration: '15:40',
+    duration: '--:--',
     image: 'FOTO_HALAMAN 2/1.jpg.jpeg',
     description: 'Satu tujuan, sejuta impian. Sebuah cerita tentang perjalanan dan perpisahan angkatan.',
-    video: 'https://youtu.be/JuPBRQ8KS3c'
+    video: 'https://drive.google.com/file/d/1Cfw4KJ9rqHL2aOu0We_FK8OkUTjqeAY-/view?usp=sharing'
   },
   {
     title: 'The Story Begins Here',
     category: 'aftermovie',
     label: 'Aftermovie & Teaser',
     school: 'SMA Insan Cendekia Syech Yusuf 2026',
-    duration: '03:25',
+    duration: '--:--',
     image: 'FOTO_HALAMAN 2/2.jpg.jpeg',
     description: 'Prolog perjalanan satu masa, dikemas dalam visual sinematik.',
-    video: 'https://youtu.be/8XdoSkAkOPE'
+    video: 'https://www.youtube.com/watch?v=NbmZF89UOaw&list=RDC2AFd1PLsF8&index=27'
   },
   {
     title: 'Our Journey — Our Story',
     category: 'yearbook',
     label: 'Yearbook Film',
     school: 'SMA Insan Cendekia Syech Yusuf 2026',
-    duration: '08:50',
+    duration: '--:--',
     image: 'FOTO_HALAMAN 2/3.jpg.jpeg',
     description: 'Jejak langkah tiga tahun bersama dalam sebuah film yearbook.',
-    video: 'https://youtu.be/Baxx_Ba1moQ'
+    video: 'https://www.youtube.com/watch?v=NbmZF89UOaw&list=RDC2AFd1PLsF8&index=27'
   },
   {
     title: 'ASTRA 2026: Beyond Horizon',
     category: 'yearbook',
     label: 'Yearbook Film',
     school: 'SMAN Unggulan Nusantara',
-    duration: '06:15',
+    duration: '--:--',
     image: 'FOTO_HALAMAN 2/4.jpg.jpeg',
     description: 'Cinematic yearbook motion yang merayakan kebersamaan.',
-    video: 'https://youtu.be/H0AlWWkN-xI'
+    video: 'https://www.youtube.com/watch?v=NbmZF89UOaw&list=RDC2AFd1PLsF8&index=27'
   },
   {
     title: 'Senja Terakhir di Koridor',
     category: 'documentary',
     label: 'Graduation Documentary',
     school: 'MAN Model Cendekia',
-    duration: '14:10',
+    duration: '--:--',
     image: 'FOTO_HALAMAN 2/5.jpg.jpeg',
     description: 'Dokumenter pendek tentang masa sekolah dan momen perpisahan.',
-    video: 'https://youtu.be/EhAEoYCD9K0'
+    video: 'https://www.youtube.com/watch?v=NbmZF89UOaw&list=RDC2AFd1PLsF8&index=27'
   },
   {
     title: 'A Night to Remember',
     category: 'aftermovie',
     label: 'Aftermovie & Teaser',
     school: 'SMA Islam Terpadu Al-Azhar',
-    duration: '02:45',
+    duration: '--:--',
     image: 'FOTO_HALAMAN 2/6.jpg.jpeg',
     description: 'Energi malam puncak kelulusan dan momen yang layak dikenang.',
-    video: 'https://youtu.be/n_ljPQxiEEI'
+    video: 'https://www.youtube.com/watch?v=NbmZF89UOaw&list=RDC2AFd1PLsF8&index=27'
   }
 ];
 const $ = (s, p = document) => p.querySelector(s), $$ = (s, p = document) => [...p.querySelectorAll(s)];
@@ -79,7 +79,8 @@ function youtubeVideoId(url) {
   const parsed = new URL(url, location.href);
   const hostname = parsed.hostname.toLowerCase();
   if (hostname !== 'youtu.be' && hostname !== 'youtube.com' &&
-    hostname !== 'youtube-nocookie.com' && !hostname.endsWith('.youtube.com')) return '';
+    hostname !== 'youtube-nocookie.com' && !hostname.endsWith('.youtube.com') &&
+    !hostname.endsWith('.youtube-nocookie.com')) return '';
   const videoId = parsed.searchParams.get('v') || parsed.pathname.split('/').filter(Boolean).pop();
   return /^[\w-]{11}$/.test(videoId || '') ? videoId : '';
 }
@@ -87,36 +88,206 @@ function youtubeEmbedURL(url, autoplay = true) {
   const videoId = youtubeVideoId(url);
   if (!videoId) throw new Error('URL YouTube tidak berisi ID video.');
   return 'https://www.youtube-nocookie.com/embed/' + encodeURIComponent(videoId) +
-    '?autoplay=' + (autoplay ? '1' : '0') + '&controls=1&rel=0&playsinline=1';
+    '?autoplay=' + (autoplay ? '1' : '0') + '&controls=1&rel=0&playsinline=1&enablejsapi=1';
 }
-function loadProjectThumbnail(image, project) {
-  const videoId = youtubeVideoId(project.video);
-  if (!videoId) { image.src = project.image; return; }
+let youtubeIframeApiPromise;
+const youtubePlayers = new Map();
+const youtubePlayerReady = new Map();
+const activeDurationRequests = new Map();
+function loadYouTubeIframeAPI() {
+  if (window.YT?.Player) return Promise.resolve(window.YT);
+  if (!youtubeIframeApiPromise) {
+    youtubeIframeApiPromise = new Promise((resolve, reject) => {
+      const previousReady = window.onYouTubeIframeAPIReady;
+      window.onYouTubeIframeAPIReady = () => {
+        try { previousReady?.(); }
+        finally { resolve(window.YT); }
+      };
+      const script = document.createElement('script');
+      script.src = 'https://www.youtube.com/iframe_api';
+      script.addEventListener('error', () => {
+        youtubeIframeApiPromise = null;
+        reject(new Error('Gagal memuat YouTube IFrame Player API.'));
+      }, { once: true });
+      document.head.append(script);
+    });
+  }
+  return youtubeIframeApiPromise;
+}
+function formatVideoDuration(seconds) {
+  const totalSeconds = Math.floor(seconds);
+  const minutes = Math.floor(totalSeconds / 60);
+  const secondsPart = String(totalSeconds % 60).padStart(2, '0');
+  const hours = Math.floor(minutes / 60);
+  return hours
+    ? hours + ':' + String(minutes % 60).padStart(2, '0') + ':' + secondsPart
+    : minutes + ':' + secondsPart;
+}
+const youtubeTitleCache = new Map();
+function updateYouTubeTitle(videoId, title) {
+  if (!videoId || !title) return;
+  youtubeTitleCache.set(videoId, title);
+  projects.forEach(project => {
+    if (youtubeVideoId(project.video) !== videoId) return;
+    project.title = title;
+    if (project.titleElement) project.titleElement.textContent = title;
+    project.cardElement?.setAttribute('aria-label', 'Putar video ' + title);
+    if (project.imageElement) project.imageElement.alt = 'Pratinjau ' + title;
+  });
+  const feature = $('.cve-feature-film');
+  if (feature?.dataset.videoSrc && youtubeVideoId(feature.dataset.videoSrc) === videoId) {
+    const featureTitle = $('.cve-feature-meta strong', feature);
+    const featureButton = $('.cve-feature-play', feature);
+    if (featureTitle) featureTitle.textContent = title;
+    if (featureButton) featureButton.setAttribute('aria-label', 'Putar film ' + title);
+    const featureFrame = $('.cve-feature-iframe', feature);
+    if (featureFrame) featureFrame.title = title;
+  }
+  if ($('#videoDialog')?.open) {
+    const activeProject = projects[currentVideoIndex];
+    if (activeProject && youtubeVideoId(activeProject.video) === videoId) {
+      $('#videoTitle').textContent = title;
+    }
+  }
+  if (dialog?.open) {
+    const dialogTitle = $('#dialogTitle');
+    if (dialogTitle) {
+      const activeProject = projects.find(project => project.title === title);
+      if (activeProject) dialogTitle.textContent = title;
+    }
+  }
+}
+async function loadYouTubeTitle(videoURL) {
+  const videoId = youtubeVideoId(videoURL);
+  if (!videoId) return '';
+  if (youtubeTitleCache.has(videoId)) {
+    updateYouTubeTitle(videoId, youtubeTitleCache.get(videoId));
+    return youtubeTitleCache.get(videoId);
+  }
+  try {
+    const response = await fetch(
+      'https://www.youtube.com/oembed?url=' +
+      encodeURIComponent('https://www.youtube.com/watch?v=' + videoId) +
+      '&format=json'
+    );
+    if (!response.ok) return '';
+    const data = await response.json();
+    if (typeof data.title !== 'string' || !data.title.trim()) return '';
+    const title = data.title.trim();
+    updateYouTubeTitle(videoId, title);
+    return title;
+  } catch (error) {
+    console.warn('Judul video YouTube tidak dapat diperbarui.', error);
+    return '';
+  }
+}
+function updateVideoDuration(videoId, seconds) {
+  const formatted = formatVideoDuration(seconds);
+  projects.forEach(project => {
+    if (youtubeVideoId(project.video) !== videoId) return;
+    project.duration = formatted;
+  });
+  $$('.project-duration').forEach(element => {
+    if (element.dataset.videoId === videoId) element.textContent = formatted;
+  });
+  const feature = $('.cve-feature-film');
+  const featureDuration = feature && $('.cve-feature-duration', feature);
+  if (feature?.dataset.videoSrc && youtubeVideoId(feature.dataset.videoSrc) === videoId && featureDuration) {
+    featureDuration.textContent = formatted;
+  }
+}
+function readVideoDuration(player, key, request, attempt = 0) {
+  if (activeDurationRequests.get(key) !== request) return;
+  if (youtubeVideoId(player.getVideoUrl()) !== request.videoId) {
+    if (attempt < 40) setTimeout(() => readVideoDuration(player, key, request, attempt + 1), 250);
+    return;
+  }
+  const videoData = typeof player.getVideoData === 'function' ? player.getVideoData() : null;
+  if (videoData?.title) updateYouTubeTitle(request.videoId, videoData.title);
+  const seconds = player.getDuration();
+  if (seconds > 0) {
+    updateVideoDuration(request.videoId, seconds);
+    return;
+  }
+  if (attempt < 40) setTimeout(() => readVideoDuration(player, key, request, attempt + 1), 250);
+}
+function openYouTubeVideo(frame, url) {
+  const videoId = youtubeVideoId(url);
+  const key = frame.id || frame.className;
+  const request = { videoId };
+  activeDurationRequests.set(key, request);
+  const player = youtubePlayers.get(key);
+  if (player) {
+    if (youtubePlayerReady.get(key)) {
+      player.loadVideoById(videoId);
+      setTimeout(() => readVideoDuration(player, key, request), 250);
+    }
+    return;
+  }
+  frame.src = youtubeEmbedURL(url);
+  loadYouTubeIframeAPI().then(YT => {
+    if (activeDurationRequests.get(key) !== request || !frame.isConnected) return;
+    const currentPlayer = youtubePlayers.get(key);
+    if (currentPlayer) {
+      currentPlayer.loadVideoById(videoId);
+      return;
+    }
+    const newPlayer = new YT.Player(frame, {
+      events: {
+        onReady: event => {
+          youtubePlayers.set(key, event.target);
+          youtubePlayerReady.set(key, true);
+          const currentRequest = activeDurationRequests.get(key);
+          if (!currentRequest) return;
+          if (youtubeVideoId(event.target.getVideoUrl()) !== currentRequest.videoId) {
+            event.target.loadVideoById(currentRequest.videoId);
+            return;
+          }
+          readVideoDuration(event.target, key, currentRequest);
+        },
+        onStateChange: event => {
+          const currentRequest = activeDurationRequests.get(key);
+          if (currentRequest && youtubeVideoId(event.target.getVideoUrl()) === currentRequest.videoId) {
+            readVideoDuration(event.target, key, currentRequest);
+          }
+        }
+      }
+    });
+    youtubePlayers.set(key, newPlayer);
+  }).catch(error => console.error('Durasi video YouTube tidak dapat diperbarui.', error));
+}
+function loadYoutubeThumbnail(image, videoURL, fallback = '', onLoad) {
+  const videoId = youtubeVideoId(videoURL);
+  if (!videoId) { if (fallback) image.src = fallback; return; }
   const qualities = ['maxresdefault', 'hqdefault'];
   let qualityIndex = 0;
   const loadNext = () => {
     if (qualityIndex >= qualities.length) {
       image.onload = null;
       image.onerror = null;
-      image.src = project.image;
+      if (fallback) image.src = fallback;
       return;
     }
     const quality = qualities[qualityIndex++];
     image.onload = () => {
       if (quality === 'maxresdefault' && image.naturalWidth <= 200) loadNext();
+      else onLoad?.(image.src);
     };
     image.onerror = loadNext;
     image.src = 'https://img.youtube.com/vi/' + encodeURIComponent(videoId) + '/' + quality + '.jpg';
   };
   loadNext();
 }
+function loadProjectThumbnail(image, project) {
+  loadYoutubeThumbnail(image, project.video, project.image);
+}
 function loadVideoProject(index) {
   const project = projects[index];
-  const videoDialog = $('#videoDialog');
   const frame = $('#videoFrame');
   if (!project || !frame) return;
   currentVideoIndex = index;
-  frame.src = youtubeEmbedURL(project.video || projects[0].video);
+  openYouTubeVideo(frame, project.video || projects[0].video);
+  loadYouTubeTitle(project.video);
   $('#videoCounter').textContent = String(index + 1).padStart(2, '0') + ' / ' + String(projects.length).padStart(2, '0');
   $('#videoTitle').textContent = project.title;
   $('#videoSchool').textContent = project.school;
@@ -134,7 +305,7 @@ function openVideo(project, trigger) {
 function openProject(project, trigger) {
   lastTrigger = trigger;
   $('#dialogImage').style.backgroundImage = `url("${project.image}")`;
-  $('#dialogCategory').textContent = project.label + ' / ' + project.duration;
+  $('#dialogCategory').textContent = [project.label, project.duration].filter(Boolean).join(' / ');
   $('#dialogTitle').textContent = project.title;
   $('#dialogSchool').textContent = project.school;
   $('#dialogDescription').textContent = project.description;
@@ -155,17 +326,24 @@ function renderProjects(filter = 'all') {
     const image = document.createElement('img');
     image.alt = 'Pratinjau ' + project.title; image.loading = 'lazy'; image.decoding = 'async';
     loadProjectThumbnail(image, project);
+    project.cardElement = card;
+    project.imageElement = image;
     // The entire thumbnail/card remains clickable; no overlays cover the footage.
     photo.append(image);
     const info = document.createElement('div'); info.className = 'project-info';
     const copy = document.createElement('div');
     const h = document.createElement('h3'); h.textContent = project.title;
+    project.titleElement = h;
     const school = document.createElement('p'); school.textContent = project.school;
     copy.append(h, school);
-    const duration = document.createElement('span'); duration.textContent = project.duration;
+    const duration = document.createElement('span');
+    duration.className = 'project-duration';
+    duration.dataset.videoId = youtubeVideoId(project.video);
+    duration.textContent = project.duration;
     info.append(copy, duration); card.append(photo, info);
     card.addEventListener('click', () => openVideo(project, card));
     workGrid.append(card);
+    loadYouTubeTitle(project.video);
   });
   workGrid.scrollLeft = 0;
   observe();
@@ -178,7 +356,25 @@ $$('button[data-filter]').forEach(btn => btn.addEventListener('click', () => {
   renderProjects(btn.dataset.filter);
 }));
 renderProjects();
-$$('dialog').forEach(d => { $('.dialog-close', d)?.addEventListener('click', () => d.close()); d.addEventListener('click', e => { if (e.target === d) { const r = d.getBoundingClientRect(); if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) d.close(); } }); d.addEventListener('close', () => { if (lastTrigger) lastTrigger.focus(); if (d.id === 'videoDialog') $('#videoFrame').src = ''; }); });
+$$('dialog').forEach(d => {
+  $('.dialog-close', d)?.addEventListener('click', () => d.close());
+  d.addEventListener('click', e => {
+    if (e.target === d) {
+      const r = d.getBoundingClientRect();
+      if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) d.close();
+    }
+  });
+  d.addEventListener('close', () => {
+    if (lastTrigger) lastTrigger.focus();
+    if (d.id === 'videoDialog') {
+      const frame = $('#videoFrame');
+      activeDurationRequests.delete(frame.id);
+      const player = youtubePlayers.get(frame.id);
+      if (player) player.stopVideo();
+      else frame.src = '';
+    }
+  });
+});
 $('.cve-video-prev')?.addEventListener('click', () => loadVideoProject(currentVideoIndex - 1));
 $('.cve-video-next')?.addEventListener('click', () => loadVideoProject(currentVideoIndex + 1));
 // ===== 02. NAVIGASI DAN RESPONSIVE MENU =====
@@ -678,14 +874,24 @@ $$('[data-info-dialog]').forEach(button => button.addEventListener('click', () =
   if (!feature) return;
   const btn = $('.cve-feature-play', feature), frame = $('.cve-feature-iframe', feature);
   const poster = feature.dataset.posterSrc?.trim();
-  if (poster) { feature.style.backgroundImage = 'url(' + JSON.stringify(poster) + ')'; feature.classList.add('has-poster'); }
+  if (poster) {
+    feature.style.backgroundImage = 'url(' + JSON.stringify(poster) + ')';
+    feature.classList.add('has-poster');
+  } else {
+    const thumbnail = new Image();
+    loadYoutubeThumbnail(thumbnail, feature.dataset.videoSrc?.trim(), '', src => {
+      feature.style.backgroundImage = 'url(' + JSON.stringify(src) + ')';
+      feature.classList.add('has-poster');
+    });
+  }
+  loadYouTubeTitle(feature.dataset.videoSrc?.trim());
   btn.addEventListener('click', () => {
     const src = feature.dataset.videoSrc?.trim();
     if (!src) {
       btn.setAttribute('aria-label', 'Tambahkan sumber video pada data-video-src');
       return;
     }
-    frame.src = youtubeEmbedURL(src);
+    openYouTubeVideo(frame, src);
     frame.hidden = false;
     btn.hidden = true;
     feature.classList.add('is-playing');
