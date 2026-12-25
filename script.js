@@ -1,7 +1,7 @@
 'use strict';
 
 // ===== 01. DATA PORTOFOLIO — ubah video: setelah link tersedia =====
-// EDIT DI SINI: PORTOFOLIO — image: foto/thumbnail, video: URL atau path video.
+// EDIT DI SINI: PORTOFOLIO — video: URL YouTube; image: foto fallback jika thumbnail YouTube gagal.
 // Satu objek = satu kartu. Tambah salinan objek untuk proyek baru.
 const projects = [
   {
@@ -10,7 +10,7 @@ const projects = [
     label: 'Graduation Documentary',
     school: 'SMA Insan Cendekia Syech Yusuf 2026',
     duration: '15:40',
-    image: 'assets/project-1.jpg',
+    image: 'FOTO_HALAMAN 2/1.jpg.jpeg',
     description: 'Satu tujuan, sejuta impian. Sebuah cerita tentang perjalanan dan perpisahan angkatan.',
     video: 'https://www.youtube.com/watch?v=NbmZF89UOaw&list=RDC2AFd1PLsF8&index=27'
   },
@@ -20,7 +20,7 @@ const projects = [
     label: 'Aftermovie & Teaser',
     school: 'SMA Insan Cendekia Syech Yusuf 2026',
     duration: '03:25',
-    image: 'assets/project-2.jpg',
+    image: 'FOTO_HALAMAN 2/2.jpg.jpeg',
     description: 'Prolog perjalanan satu masa, dikemas dalam visual sinematik.',
     video: 'https://www.youtube.com/watch?v=NbmZF89UOaw&list=RDC2AFd1PLsF8&index=27'
   },
@@ -30,7 +30,7 @@ const projects = [
     label: 'Yearbook Film',
     school: 'SMA Insan Cendekia Syech Yusuf 2026',
     duration: '08:50',
-    image: 'assets/project-3.jpg',
+    image: 'FOTO_HALAMAN 2/3.jpg.jpeg',
     description: 'Jejak langkah tiga tahun bersama dalam sebuah film yearbook.',
     video: 'https://www.youtube.com/watch?v=NbmZF89UOaw&list=RDC2AFd1PLsF8&index=27'
   },
@@ -40,7 +40,7 @@ const projects = [
     label: 'Yearbook Film',
     school: 'SMAN Unggulan Nusantara',
     duration: '06:15',
-    image: 'assets/project-4.jpg',
+    image: 'FOTO_HALAMAN 2/4.jpg.jpeg',
     description: 'Cinematic yearbook motion yang merayakan kebersamaan.',
     video: 'https://www.youtube.com/watch?v=NbmZF89UOaw&list=RDC2AFd1PLsF8&index=27'
   },
@@ -50,7 +50,7 @@ const projects = [
     label: 'Graduation Documentary',
     school: 'MAN Model Cendekia',
     duration: '14:10',
-    image: 'assets/project-5.jpg',
+    image: 'FOTO_HALAMAN 2/5.jpg.jpeg',
     description: 'Dokumenter pendek tentang masa sekolah dan momen perpisahan.',
     video: 'https://www.youtube.com/watch?v=NbmZF89UOaw&list=RDC2AFd1PLsF8&index=27'
   },
@@ -60,7 +60,7 @@ const projects = [
     label: 'Aftermovie & Teaser',
     school: 'SMA Islam Terpadu Al-Azhar',
     duration: '02:45',
-    image: 'assets/project-6.jpg',
+    image: 'FOTO_HALAMAN 2/6.jpg.jpeg',
     description: 'Energi malam puncak kelulusan dan momen yang layak dikenang.',
     video: 'https://www.youtube.com/watch?v=NbmZF89UOaw&list=RDC2AFd1PLsF8&index=27'
   }
@@ -75,12 +75,40 @@ function observe() { installCinematicReveals(); }
 const workGrid = $('#workGrid'), dialog = $('#projectDialog');
 let lastTrigger;
 let currentVideoIndex = 0;
-function youtubeEmbedURL(url, autoplay = true) {
+function youtubeVideoId(url) {
   const parsed = new URL(url, location.href);
+  const hostname = parsed.hostname.toLowerCase();
+  if (hostname !== 'youtu.be' && hostname !== 'youtube.com' &&
+    hostname !== 'youtube-nocookie.com' && !hostname.endsWith('.youtube.com')) return '';
   const videoId = parsed.searchParams.get('v') || parsed.pathname.split('/').filter(Boolean).pop();
+  return /^[\w-]{11}$/.test(videoId || '') ? videoId : '';
+}
+function youtubeEmbedURL(url, autoplay = true) {
+  const videoId = youtubeVideoId(url);
   if (!videoId) throw new Error('URL YouTube tidak berisi ID video.');
   return 'https://www.youtube-nocookie.com/embed/' + encodeURIComponent(videoId) +
     '?autoplay=' + (autoplay ? '1' : '0') + '&controls=1&rel=0&playsinline=1';
+}
+function loadProjectThumbnail(image, project) {
+  const videoId = youtubeVideoId(project.video);
+  if (!videoId) { image.src = project.image; return; }
+  const qualities = ['maxresdefault', 'hqdefault'];
+  let qualityIndex = 0;
+  const loadNext = () => {
+    if (qualityIndex >= qualities.length) {
+      image.onload = null;
+      image.onerror = null;
+      image.src = project.image;
+      return;
+    }
+    const quality = qualities[qualityIndex++];
+    image.onload = () => {
+      if (quality === 'maxresdefault' && image.naturalWidth <= 200) loadNext();
+    };
+    image.onerror = loadNext;
+    image.src = 'https://img.youtube.com/vi/' + encodeURIComponent(videoId) + '/' + quality + '.jpg';
+  };
+  loadNext();
 }
 function loadVideoProject(index) {
   const project = projects[index];
@@ -125,7 +153,8 @@ function renderProjects(filter = 'all') {
     card.setAttribute('aria-label', 'Putar video ' + project.title);
     const photo = document.createElement('div'); photo.className = 'project-image';
     const image = document.createElement('img');
-    image.src = project.image; image.alt = 'Pratinjau ' + project.title; image.loading = 'lazy'; image.decoding = 'async';
+    image.alt = 'Pratinjau ' + project.title; image.loading = 'lazy'; image.decoding = 'async';
+    loadProjectThumbnail(image, project);
     // The entire thumbnail/card remains clickable; no overlays cover the footage.
     photo.append(image);
     const info = document.createElement('div'); info.className = 'project-info';
@@ -1339,7 +1368,7 @@ $$('[data-info-dialog]').forEach(button => button.addEventListener('click', () =
 
 /* ================================================================
    EDIT DI SINI: CAMERA AUTOFOCUS + PARALLAX LOGO HERO
-   File original: assets/audio/focus-beep.wav (index.html).
+   File original: audio/focus-beep.wav (index.html).
    Suara hanya diputar setelah click langsung, bukan otomatis saat hover.
    ================================================================ */
 (() => {
