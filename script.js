@@ -4,7 +4,7 @@
 // Satu objek = satu kartu. Tambah salinan objek untuk proyek baru.
 // Isi dengan YouTube Data API v3 key yang dibatasi ke domain website.
 const YOUTUBE_DATA_API_KEY = '';
-const projects = [
+const baseProjects = [
   {
     title: 'CHOVEGRANT',
     category: 'documentary',
@@ -84,8 +84,150 @@ const projects = [
     image: 'FOTO_HALAMAN 2/6.jpg.jpeg',
     description: 'Energi malam puncak kelulusan dan momen yang layak dikenang.',
     video: 'https://www.youtube.com/watch?v=uhvpUADr1ng'
+  },
+  {
+    title: 'Video Creavid.co',
+    category: 'channel',
+    label: 'YouTube Channel',
+    school: 'By Creavid.co',
+    duration: '',
+    image: '',
+    description: '',
+    video: 'https://youtu.be/H0AlWWkN-xI'
+  },
+  {
+    title: 'Video Creavid.co',
+    category: 'channel',
+    label: 'YouTube Channel',
+    school: 'By Creavid.co',
+    duration: '',
+    image: '',
+    description: '',
+    video: 'https://youtu.be/1eE2kkdjlL8'
+  },
+  {
+    title: 'Video Creavid.co',
+    category: 'channel',
+    label: 'YouTube Channel',
+    school: 'By Creavid.co',
+    duration: '',
+    image: '',
+    description: '',
+    video: 'https://youtu.be/b_EB2lfr8-U'
+  },
+  {
+    title: 'Video Creavid.co',
+    category: 'channel',
+    label: 'YouTube Channel',
+    school: 'By Creavid.co',
+    duration: '',
+    image: '',
+    description: '',
+    video: 'https://youtu.be/yg1MTRuWUXE'
+  },
+  {
+    title: 'Video Creavid.co',
+    category: 'channel',
+    label: 'YouTube Channel',
+    school: 'By Creavid.co',
+    duration: '',
+    image: '',
+    description: '',
+    video: 'https://youtu.be/asLNDoMglDU'
+  },
+  {
+    title: 'Video Creavid.co',
+    category: 'channel',
+    label: 'YouTube Channel',
+    school: 'By Creavid.co',
+    duration: '',
+    image: '',
+    description: '',
+    video: 'https://youtu.be/0R7nuvbEGz8'
+  },
+  {
+    title: 'Video Creavid.co',
+    category: 'channel',
+    label: 'YouTube Channel',
+    school: 'By Creavid.co',
+    duration: '',
+    image: '',
+    description: '',
+    video: 'https://youtu.be/QucnGuZOEHU'
+  },
+  {
+    title: 'Video Creavid.co',
+    category: 'channel',
+    label: 'YouTube Channel',
+    school: 'By Creavid.co',
+    duration: '',
+    image: '',
+    description: '',
+    video: 'https://youtu.be/Q0TRHSnVmdg'
   }
 ];
+let projects = baseProjects.slice();
+async function loadYouTubeChannel() {
+  try {
+    const [channelResponse, manualResponse] = await Promise.all([
+      fetch('youtube-channel.json?v=' + Date.now(), { cache: 'no-store' }),
+      fetch('youtube-links.json?v=' + Date.now(), { cache: 'no-store' })
+    ]);
+    if (!channelResponse.ok) throw new Error('HTTP ' + channelResponse.status);
+    const channelData = await channelResponse.json();
+    const manualData = manualResponse.ok ? await manualResponse.json() : { videos: [] };
+    const channelEntries = Array.isArray(channelData?.videos) ? channelData.videos : [];
+    const manualEntries = Array.isArray(manualData?.videos) ? manualData.videos : [];
+    const featureVideoId = youtubeVideoId($('.cve-feature-film')?.dataset.videoSrc || '');
+    const existingIds = new Set([
+      ...baseProjects.map(project => youtubeVideoId(project.video)),
+      featureVideoId
+    ].filter(Boolean));
+    const channelProjects = channelEntries
+      .filter(entry => /^[\w-]{11}$/.test(entry?.videoId || ''))
+      .filter(entry => !existingIds.has(entry.videoId))
+      .map(entry => ({
+        title: entry.title || 'Video Creavid.co',
+        category: 'channel',
+        label: 'YouTube Channel',
+        school: 'By Creavid.co',
+        duration: '',
+        image: entry.thumbnail || '',
+        description: entry.description || '',
+        video: 'https://www.youtube.com/watch?v=' + entry.videoId,
+        publishedAt: entry.publishedAt || ''
+      }));
+    const manualProjects = manualEntries
+      .filter(entry => /^[\w-]{11}$/.test(entry?.videoId || ''))
+      .filter(entry => !existingIds.has(entry.videoId))
+      .map(entry => ({
+        title: entry.title || 'Video Creavid.co',
+        category: 'channel',
+        label: 'YouTube Channel',
+        school: 'By Creavid.co',
+        duration: '',
+        image: entry.thumbnail || '',
+        description: entry.description || '',
+        video: 'https://www.youtube.com/watch?v=' + entry.videoId,
+        publishedAt: entry.publishedAt || ''
+      }));
+    manualEntries.forEach(entry => {
+      const existing = baseProjects.find(project =>
+        youtubeVideoId(project.video) === entry.videoId
+      );
+      if (!existing) return;
+      if (entry.title) existing.title = entry.title;
+      if (entry.thumbnail) existing.image = entry.thumbnail;
+      if (entry.description) existing.description = entry.description;
+    });
+    projects = [...channelProjects, ...manualProjects, ...baseProjects];
+  } catch (error) {
+    projects = baseProjects.slice();
+    console.warn('Video terbaru channel YouTube belum dapat dimuat.', error);
+  }
+  renderWorkFilters();
+  renderProjects();
+}
 const $ = (s, p = document) => p.querySelector(s), $$ = (s, p = document) => [...p.querySelectorAll(s)];
 const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const compactMotion = matchMedia('(max-width:650px), (pointer:coarse)');
@@ -94,6 +236,10 @@ const finePointer = matchMedia('(hover:hover) and (pointer:fine)');
 let installCinematicReveals = () => { };
 function observe() { installCinematicReveals(); }
 const workGrid = $('#workGrid'), dialog = $('#projectDialog');
+const workFilters = $('#workFilters');
+const viewAllVideos = $('#viewAllVideos');
+let selectedWorkFilter = 'all';
+let workExpanded = false;
 let lastTrigger;
 let currentVideoIndex = 0;
 let activeProjectDetails = null;
@@ -105,6 +251,58 @@ function youtubeVideoId(url) {
     !hostname.endsWith('.youtube-nocookie.com')) return '';
   const videoId = parsed.searchParams.get('v') || parsed.pathname.split('/').filter(Boolean).pop();
   return /^[\w-]{11}$/.test(videoId || '') ? videoId : '';
+}
+function leadingDescriptionCategories(description) {
+  const text = String(description || '');
+  return [...text.matchAll(/#([\p{L}\p{N}_-]+)/gu)].map(match => match[1]);
+}
+function categoryLabel(value) {
+  return value
+    .replace(/([a-z0-9])([A-Z])/g, '$1 $2')
+    .replace(/[_-]+/g, ' ')
+    .replace(/\b\w/g, letter => letter.toUpperCase());
+}
+function renderWorkFilters() {
+  if (!workFilters) return;
+  const categories = new Map();
+  projects.forEach(project => {
+    leadingDescriptionCategories(project.description).forEach(category => {
+      const key = category.toLowerCase();
+      if (!categories.has(key)) categories.set(key, category);
+    });
+  });
+  workFilters.replaceChildren();
+  if (!categories.size) {
+    workFilters.hidden = true;
+    return;
+  }
+  workFilters.hidden = false;
+  const filterLabel = document.createElement('span');
+  filterLabel.className = 'cve-work-filter-label';
+  filterLabel.textContent = 'FILTER';
+  workFilters.append(filterLabel);
+  const makeButton = (value, label, count) => {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'cve-work-filter-button';
+    button.dataset.workFilter = value;
+    button.textContent = label + ' ' + count;
+    button.setAttribute('aria-pressed', String(selectedWorkFilter === value));
+    button.addEventListener('click', () => {
+      selectedWorkFilter = value;
+      workExpanded = value !== 'all' || workExpanded;
+      renderWorkFilters();
+      renderProjects(value);
+    });
+    workFilters.append(button);
+  };
+  makeButton('all', 'ALL', projects.length);
+  categories.forEach((category, key) => {
+    const count = projects.filter(project =>
+      leadingDescriptionCategories(project.description).some(item => item.toLowerCase() === key)
+    ).length;
+    makeButton(key, '#' + categoryLabel(category), count);
+  });
 }
 function youtubeEmbedURL(url, autoplay = true) {
   const videoId = youtubeVideoId(url);
@@ -210,6 +408,7 @@ function updateYouTubeDescription(videoId, description) {
   matchingProjects.forEach(project => {
     project.description = description;
   });
+  renderWorkFilters();
   if ($('#videoDialog')?.open && matchingProjects.includes(projects[currentVideoIndex])) {
     const videoDescription = $('#videoDescription');
     videoDescription.textContent = description;
@@ -506,8 +705,16 @@ function openProject(project, trigger) {
 }
 function renderProjects(filter = 'all') {
   workGrid.replaceChildren();
-  const chosen = projects.filter(p => filter === 'all' || p.category === filter);
-  chosen.forEach(project => {
+  workGrid.classList.toggle('is-expanded', workExpanded);
+  const chosen = projects.filter(project =>
+    filter === 'all' ||
+    leadingDescriptionCategories(project.description).some(category =>
+      category.toLowerCase() === filter
+    )
+  );
+  const visible = filter === 'all' && !workExpanded ? chosen.slice(0, 5) : chosen;
+  selectedWorkFilter = filter;
+  visible.forEach(project => {
     const card = document.createElement('button');
     card.type = 'button'; card.className = 'project reveal';
     card.setAttribute('aria-label', 'Putar video ' + project.title);
@@ -539,7 +746,21 @@ function renderProjects(filter = 'all') {
   });
   loadProjectDurations();
   workGrid.scrollLeft = 0;
+  if (viewAllVideos) {
+    const hasMore = filter === 'all' && !workExpanded && chosen.length > 5;
+    viewAllVideos.hidden = !hasMore;
+    viewAllVideos.textContent = hasMore ? 'VIEW ALL ' + chosen.length : 'VIEW ALL';
+  }
+  updateExpandedGridHeight();
   observe();
+}
+function updateExpandedGridHeight() {
+  if (!workExpanded || !workGrid.children.length) return;
+  const firstCard = workGrid.children[0];
+  const rowHeight = firstCard.getBoundingClientRect().height;
+  const rowGap = parseFloat(getComputedStyle(workGrid).rowGap) || 0;
+  workGrid.style.setProperty('--cve-grid-scroll-height',
+    (rowHeight * 6 + rowGap * 5) + 'px');
 }
 $$('button[data-filter]').forEach(btn => btn.addEventListener('click', () => {
   $$('button[data-filter]').forEach(b => {
@@ -548,7 +769,48 @@ $$('button[data-filter]').forEach(btn => btn.addEventListener('click', () => {
   });
   renderProjects(btn.dataset.filter);
 }));
-renderProjects();
+viewAllVideos?.addEventListener('click', () => {
+  const oldRects = [...workGrid.children].map(card => card.getBoundingClientRect());
+  workExpanded = true;
+  workGrid.classList.add('is-expanded');
+  renderProjects('all');
+  updateExpandedGridHeight();
+  const newCards = [...workGrid.children];
+  newCards.forEach((card, index) => {
+    const oldRect = oldRects[index];
+    if (!oldRect) {
+      card.animate([
+        { opacity: 0, transform: 'translateY(18px)' },
+        { opacity: 1, transform: 'translateY(0)' }
+      ], { duration: 480, delay: Math.min(index * 35, 280), easing: 'cubic-bezier(.22,1,.36,1)' });
+      return;
+    }
+    const newRect = card.getBoundingClientRect();
+    const dx = oldRect.left - newRect.left;
+    const dy = oldRect.top - newRect.top;
+    const scaleX = oldRect.width / newRect.width;
+    const scaleY = oldRect.height / newRect.height;
+    card.style.transformOrigin = 'top left';
+    card.animate([
+      { transform: `translate(${dx}px, ${dy}px) scale(${scaleX}, ${scaleY})` },
+      { transform: 'translate(0, 0) scale(1, 1)' }
+    ], { duration: 620, easing: 'cubic-bezier(.22,1,.36,1)' });
+  });
+});
+window.addEventListener('resize', () => requestAnimationFrame(updateExpandedGridHeight));
+workGrid.addEventListener('wheel', event => {
+  if (!workExpanded || workGrid.scrollHeight <= workGrid.clientHeight) return;
+  const gridBottomReached = workGrid.getBoundingClientRect().bottom <= window.innerHeight - 12;
+  const atGridEnd = workGrid.scrollTop >= workGrid.scrollHeight - workGrid.clientHeight - 1;
+  if (event.deltaY > 0) {
+    if (!gridBottomReached || atGridEnd) return;
+  } else if (event.deltaY < 0) {
+    if (workGrid.scrollTop <= 0) return;
+  } else return;
+  event.preventDefault();
+  workGrid.scrollTop += event.deltaY;
+}, { passive: false });
+loadYouTubeChannel();
 $('#dialogVideo')?.addEventListener('click', () => {
   const project = activeProjectDetails;
   if (!project?.video) return;
