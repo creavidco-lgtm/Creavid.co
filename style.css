@@ -2997,7 +2997,7 @@ html.lenis body {
 
 .cve-feature-film {
   position: relative;
-  aspect-ratio: 2.08;
+  aspect-ratio: 16 / 9;
   background: linear-gradient(180deg, #2a3040 0%, #191c30 42%, #0a0b14 100%);
   /* border: 1px solid #272a38; */
   border-bottom-color: transparent;
