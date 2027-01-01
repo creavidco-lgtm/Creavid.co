@@ -712,7 +712,9 @@ function renderProjects(filter = 'all') {
       category.toLowerCase() === filter
     )
   );
-  const visible = filter === 'all' && !workExpanded ? chosen.slice(0, 5) : chosen;
+  const visible = filter === 'all' && !workExpanded
+    ? chosen.slice(0, 5)
+    : chosen;
   selectedWorkFilter = filter;
   visible.forEach(project => {
     const card = document.createElement('button');
@@ -770,7 +772,7 @@ $$('button[data-filter]').forEach(btn => btn.addEventListener('click', () => {
   renderProjects(btn.dataset.filter);
 }));
 viewAllVideos?.addEventListener('click', () => {
-  const oldRects = [...workGrid.children].map(card => card.getBoundingClientRect());
+  const oldRects = [...workGrid.querySelectorAll('.project')].map(card => card.getBoundingClientRect());
   workExpanded = true;
   workGrid.classList.add('is-expanded');
   renderProjects('all');
@@ -948,6 +950,7 @@ $$('[data-info-dialog]').forEach(button => button.addEventListener('click', () =
    motion remain native. The actual scroll position is the morph timeline. */
 (() => {
   const pref = matchMedia('(prefers-reduced-motion: reduce)');
+  const morphScene = document.getElementById('cve-morph-scene');
   const clamp = (n, min, max) => Math.max(min, Math.min(max, n));
   // Distance per input is reduced rather than imposing a fixed scroll time.
   const scrollTuning = { wheelDistance: .78, trackpadDistance: .90, wheelEase: 74, trackpadEase: 40 };
@@ -959,7 +962,9 @@ $$('[data-info-dialog]').forEach(button => button.addEventListener('click', () =
   function maxScroll() { return Math.max(0, document.documentElement.scrollHeight - innerHeight); }
   function tick(now) {
     frame = 0;
-    if (pref.matches || compactMotion.matches || document.hidden || document.querySelector('dialog[open]')) { cancel(); return; }
+    const morphRect = morphScene?.getBoundingClientRect();
+    const insideMorph = morphRect && morphRect.top < innerHeight * .75 && morphRect.bottom > innerHeight * .25;
+    if (pref.matches || compactMotion.matches || insideMorph || document.hidden || document.querySelector('dialog[open]')) { cancel(); return; }
     // A scrollbar drag, native navigation or a keyboard jump wins immediately.
     if (Math.abs(scrollY - lastApplied) > 3) { cancel(); return; }
     const dt = lastTime ? clamp(now - lastTime, 1, 42) : 16.667;
@@ -981,7 +986,9 @@ $$('[data-info-dialog]').forEach(button => button.addEventListener('click', () =
     return false;
   }
   addEventListener('wheel', e => {
-    if (pref.matches || compactMotion.matches || !e.cancelable || e.defaultPrevented ||
+    const morphRect = morphScene?.getBoundingClientRect();
+    const insideMorph = morphRect && morphRect.top < innerHeight * .75 && morphRect.bottom > innerHeight * .25;
+    if (pref.matches || compactMotion.matches || insideMorph || !e.cancelable || e.defaultPrevented ||
       e.ctrlKey || e.metaKey || e.shiftKey || Math.abs(e.deltaX) > Math.abs(e.deltaY) ||
       document.querySelector('dialog[open]') || nestedScroller(e.target)) {
       cancel(); return;
@@ -1511,9 +1518,9 @@ $$('[data-info-dialog]').forEach(button => button.addEventListener('click', () =
     introSpread: 145,            // jarak titik awal (px desktop)
     introStagger: .34,           // bagian durasi yang dipakai untuk jeda
     // Gerak idle: lebih terlihat, tetapi bentuk angka tetap terbaca.
-    idleAmplitude: 4.7,          // maksimum pergeseran mikro (px)
-    idleSpeed: 1.45,             // pengali kecepatan gerakan
-    idleWave: 1.15,              // gerak gelombang lembut
+    idleAmplitude: 0,            // idle dimatikan agar partikel tidak bergetar
+    idleSpeed: 0,
+    idleWave: 0,
     // Hover: pembesaran titik maksimum 10% dan tarikan ringan.
     hoverScale: .10,
     magnetMax: 2.6,
@@ -1522,9 +1529,9 @@ $$('[data-info-dialog]').forEach(button => button.addEventListener('click', () =
     cursorEase: .16,
     // Transisi scroll dan pembentukan mask.
     morphAnchor: .50,         // posisi tengah layar (di bawah header)
-    mobileIntroOffset: 24,    // mulai saat pusat statistik 24px di bawah anchor layar
     captionDrift: 10,      // gerak mikro titik, dalam px
     captionMorphLead: 260,
+    morphStagger: .36,     // jeda titik saat morph agar gerakan tetap rapat
     alphaThreshold: 128
   });
   // ================================================================
@@ -1748,22 +1755,26 @@ $$('[data-info-dialog]').forEach(button => button.addEventListener('click', () =
     const targetCenter = b.top + b.height / 2;
     const sourceDoc = scrollY + sourceCenter, targetDoc = scrollY + targetCenter;
     const anchor = Math.min(sourceDoc, header + Math.max(1, innerHeight - header) * cfg.morphAnchor);
-    const start = Math.max(0, sourceDoc - anchor), end = Math.max(start + 1, targetDoc - anchor);
-    return { start, end, anchor, header, sourceCenter, targetCenter };
+    const start = Math.max(0, sourceDoc - anchor);
+    const naturalEnd = Math.max(start + 1, targetDoc - anchor);
+    const maxMorphDistance = Math.max(120, innerHeight * (W <= 650 ? .22 : .26));
+    const end = start + Math.min(naturalEnd - start, maxMorphDistance);
+    return { start, end, targetPassY: targetDoc - anchor, anchor, header, sourceCenter, targetCenter };
   }
   // Rev9: release the viewport lock gradually. The center accelerates
   // smoothly from 0 to the document scroll velocity (-1px per scroll px).
   // At the end of the release, both position AND speed match the DOM.
   // This is entirely scroll-driven, so forward/reverse are identical.
   function morphRelease(b, y) {
-    const half = Math.max(1, Math.min((b.end - b.start) * .18, innerHeight * .14, 120));
-    const begin = b.end - half, finish = b.end + half;
-    const distance = clamp(y - begin, 0, half * 2);
-    const center = y >= finish ? b.targetCenter : b.anchor - distance * distance / (4 * half);
+    const half = Math.max(1, Math.min((b.end - b.start) * .12, innerHeight * .075, 72));
+    const begin = Math.max(b.end, b.targetPassY), finish = begin + half;
+    const progress = smooth(0, 1, (y - begin) / Math.max(1, finish - begin));
+    const center = y >= finish ? b.targetCenter : y <= begin ? b.anchor : mix(b.anchor, b.targetCenter, progress);
     return { begin, finish, center };
   }
   // Native scroll owns the timeline; no input capture, queue or minimum duration.
   function wake() { if (ready && !openingPending && !frame && !document.hidden && !reduced.matches) frame = requestAnimationFrame(tick); }
+  addEventListener('scroll', wake, { passive: true });
   document.addEventListener('cve:opening-complete', () => {
     openingPending = false;
     wake();
@@ -1861,7 +1872,7 @@ $$('[data-info-dialog]').forEach(button => button.addEventListener('click', () =
     // Complete the number before the existing smooth release starts.
     // This gives the four services a separate scroll-driven phase while
     // the composition travels back into its natural document position.
-    const numberFinish = Math.max(b.start + 1, release.begin);
+    const numberFinish = Math.max(b.start + 1, b.end);
     const raw = clamp((scrollY - b.start) / Math.max(1, numberFinish - b.start));
     const blend = smooth(0, 1, raw), sr = source.getBoundingClientRect(), dr = stage.getBoundingClientRect(), header = b.header;
     // The second phase shares the continuous release range, with no timed
@@ -1869,8 +1880,10 @@ $$('[data-info-dialog]').forEach(button => button.addEventListener('click', () =
     const points = clamp((scrollY - numberFinish) / Math.max(1, release.finish - numberFinish));
     scene.dataset.cvePointsProgress = points.toFixed(3);
     const onStart = raw <= 0, onEnd = scrollY >= release.finish, locked = !onStart && !onEnd;
-    // The locked transition follows the viewport, then returns to document flow.
-    const sourceShift = locked ? release.center - b.sourceCenter : 0, targetShift = locked ? release.center - b.targetCenter : 0;
+    // Exact viewport center during the morph. After the morph finishes,
+    // release the fixed flight canvas smoothly to the natural section position.
+    const sourceShift = locked ? release.center - b.sourceCenter : 0;
+    const targetShift = locked ? release.center - b.targetCenter : 0;
     scene.style.setProperty('--cve-target-lock-y', targetShift.toFixed(2) + 'px');
     scene.dataset.cveMorphAnchor = (locked ? release.center : b.anchor).toFixed(2);
     scene.dataset.cveReleaseProgress = clamp((scrollY - release.begin) / (release.finish - release.begin)).toFixed(3);
@@ -1880,8 +1893,9 @@ $$('[data-info-dialog]').forEach(button => button.addEventListener('click', () =
     const mobileStatsRects = W <= 650 ? glyphs.map(el => el.getBoundingClientRect()) : null;
     const statsTop = mobileStatsRects ? Math.min(...mobileStatsRects.map(r => r.top)) : sr.top;
     const statsBottom = mobileStatsRects ? Math.max(...mobileStatsRects.map(r => r.bottom)) : sr.bottom;
-    const sourceVisible = statsBottom > header && statsTop < H, destVisible = dr.bottom > header && dr.top < H;
-    const introTriggerVisible = sourceVisible && (W > 650 || b.sourceCenter <= b.anchor + cfg.mobileIntroOffset);
+    const sourceVisible = W <= 650 ? statsBottom > 0 && statsTop < H : statsBottom > header && statsTop < H;
+    const destVisible = dr.bottom > header && dr.top < H;
+    const introTriggerVisible = sourceVisible;
     const mode = onStart ? 'source' : onEnd ? 'section' : 'transition';
     source.dataset.cveMorph = scene.dataset.cveMorph = blend.toFixed(3); scene.dataset.cveSurface = mode;
     // On mobile, keep the stats intact until their center reaches the lower viewport threshold.
@@ -1933,14 +1947,14 @@ $$('[data-info-dialog]').forEach(button => button.addEventListener('click', () =
     for (const p of particles) {
       const a = sourceBoxes[p.a.kind];
       const sx = a.x + p.a.u * a.w, sy = a.y + p.a.v * a.h, tx = nb.x + p.b.u * nb.w, ty = nb.y + p.b.v * nb.h;
-      const stagger = p.delay * .52;
+      const stagger = p.delay * cfg.morphStagger;
       const linear = onStart ? 0 : onEnd ? 1 : clamp((raw - stagger) / (1 - stagger));
       const travel = clamp(linear);
       const t = smooth(0, 1, travel);
       let x = mix(sx, tx, t), y = mix(sy, ty, t);
       const amp = cfg.idleAmplitude * dotScale * p.drift * (1 - .48 * Math.sin(Math.PI * t));
       const time = idleTime * p.speed * cfg.idleSpeed;
-      const ripple = Math.sin(idleTime * 1.7 + p.a.u * 8 + p.a.kind * .7) * cfg.idleWave * dotScale;
+      const ripple = Math.sin(idleTime * .85 + p.a.u * 8 + p.a.kind * .7) * cfg.idleWave * dotScale;
       x += Math.sin(time * 1.38 + p.phase) * amp;
       y += Math.cos(time * 1.13 + p.phase * 1.71) * amp * .78 + ripple;
 
@@ -1973,7 +1987,7 @@ $$('[data-info-dialog]').forEach(button => button.addEventListener('click', () =
       }
       maxHoverScale = Math.max(maxHoverScale, zoom); maxMagnet = Math.max(maxMagnet, shift);
       const tint = getTint(p, blend, x, y), radius = p.r * dotScale * mix(cfg.sourceRadius, cfg.targetRadius, blend) * zoom;
-      const shimmer = .5 + .5 * Math.sin(time * 1.8 + p.phase * 2.37);
+      const shimmer = .5;
       const bright = p.shade * .77 + shimmer * .23;
       const steadyAlpha = bright < .28 ? .64 : bright < .65 ? .80 : .96;
       // Leave sparse seeds visible, then build brightness as points settle.
