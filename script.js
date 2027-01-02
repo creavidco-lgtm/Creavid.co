@@ -1915,7 +1915,7 @@ $$('[data-info-dialog]').forEach(button => button.addEventListener('click', () =
     const captionReveal = introPending ? 0 : smooth(Math.max(0, b.start - cfg.captionMorphLead), Math.max(1, b.start - 40), scrollY);
     source.style.setProperty('--cve-caption-opacity', (1 - captionReveal).toFixed(3));
     source.dataset.cveCaptionDissolve = captionReveal.toFixed(3);
-    source.dataset.cveCaptionParticles = String(captions.reduce((sum, item) => sum + item.points.length, 0));
+    source.dataset.cveCaptionParticles = '0';
     scene.style.setProperty('--cve-resolution-opacity', smooth(.05, .35, points).toFixed(3));
     // Number assembly ends first; services then appear during the release.
     // Position and velocity match the native section canvas at handoff.
@@ -1935,8 +1935,8 @@ $$('[data-info-dialog]').forEach(button => button.addEventListener('click', () =
       const box = fit(el.getBoundingClientRect(), sourceMasks[i].aspect, .83); box.y += sourceShift; return box;
     });
     const nb = fit(number.getBoundingClientRect(), 4.35, .99); nb.y += targetShift;
-    drawPersistentTextParticles(ctx, sourceBoxes, raw, captionReveal, sourceShift);
-    drawResolutionTextParticles(ctx, nb, points);
+    // Statistic captions stay DOM text and only fade; they never become particles.
+    // Resolusi Video stays DOM text; no subtitle particles.
     const dotScale = compactMotion.matches ? .94 : 1;
     let maxHoverScale = 1, maxMagnet = 0;
     scene.dataset.cveMorphPhase = onStart ? 'ready' : onEnd ? 'settled' : raw >= 1 ? 'points' : 'moving';
