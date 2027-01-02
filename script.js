@@ -950,9 +950,7 @@ $$('[data-info-dialog]').forEach(button => button.addEventListener('click', () =
    motion remain native. The actual scroll position is the morph timeline. */
 (() => {
   const pref = matchMedia('(prefers-reduced-motion: reduce)');
-  const morphScene = document.getElementById('cve-morph-scene');
   const clamp = (n, min, max) => Math.max(min, Math.min(max, n));
-  // Distance per input is reduced rather than imposing a fixed scroll time.
   const scrollTuning = { wheelDistance: .78, trackpadDistance: .90, wheelEase: 74, trackpadEase: 40 };
   let frame = 0, goal = 0, pos = 0, lastTime = 0, lastApplied = 0, direction = 0, tau = scrollTuning.wheelEase;
   function cancel() {
@@ -962,15 +960,11 @@ $$('[data-info-dialog]').forEach(button => button.addEventListener('click', () =
   function maxScroll() { return Math.max(0, document.documentElement.scrollHeight - innerHeight); }
   function tick(now) {
     frame = 0;
-    const morphRect = morphScene?.getBoundingClientRect();
-    const insideMorph = morphRect && morphRect.top < innerHeight * .75 && morphRect.bottom > innerHeight * .25;
-    if (pref.matches || compactMotion.matches || insideMorph || document.hidden || document.querySelector('dialog[open]')) { cancel(); return; }
-    // A scrollbar drag, native navigation or a keyboard jump wins immediately.
+    if (pref.matches || compactMotion.matches || document.hidden || document.querySelector('dialog[open]')) { cancel(); return; }
     if (Math.abs(scrollY - lastApplied) > 3) { cancel(); return; }
     const dt = lastTime ? clamp(now - lastTime, 1, 42) : 16.667;
     lastTime = now; goal = clamp(goal, 0, maxScroll());
     const delta = goal - pos;
-    // Finish at the precise requested position, avoiding a long easing tail.
     const settled = Math.abs(delta) < 2;
     pos = settled ? goal : pos + delta * (1 - Math.exp(-dt / tau));
     window.scrollTo({ top: pos, left: 0, behavior: 'instant' });
@@ -986,9 +980,7 @@ $$('[data-info-dialog]').forEach(button => button.addEventListener('click', () =
     return false;
   }
   addEventListener('wheel', e => {
-    const morphRect = morphScene?.getBoundingClientRect();
-    const insideMorph = morphRect && morphRect.top < innerHeight * .75 && morphRect.bottom > innerHeight * .25;
-    if (pref.matches || compactMotion.matches || insideMorph || !e.cancelable || e.defaultPrevented ||
+    if (pref.matches || compactMotion.matches || !e.cancelable || e.defaultPrevented ||
       e.ctrlKey || e.metaKey || e.shiftKey || Math.abs(e.deltaX) > Math.abs(e.deltaY) ||
       document.querySelector('dialog[open]') || nestedScroller(e.target)) {
       cancel(); return;
@@ -1003,15 +995,12 @@ $$('[data-info-dialog]').forEach(button => button.addEventListener('click', () =
     if (!frame || Math.abs(y - lastApplied) > 3) {
       cancel(); pos = goal = lastApplied = y;
     }
-    // Reverse direction from the current position, not an old queued target.
     if (direction && sign !== direction) { pos = goal = y; }
     direction = sign;
-    // Fine trackpad input gets a shorter response; mouse wheel steps glide.
     tau = fine ? scrollTuning.trackpadEase : scrollTuning.wheelEase;
     goal = clamp(goal + delta, 0, max);
     if (!frame) frame = requestAnimationFrame(tick);
   }, { passive: false });
-  // Native gesture/navigation/modal always interrupts the wheel ease.
   ['pointerdown', 'touchstart', 'keydown', 'resize', 'blur', 'popstate', 'hashchange'].forEach(type => addEventListener(type, cancel, { passive: true }));
   document.addEventListener('visibilitychange', cancel);
   pref.addEventListener?.('change', cancel); compactMotion.addEventListener?.('change', cancel);
@@ -1507,10 +1496,10 @@ $$('[data-info-dialog]').forEach(button => button.addEventListener('click', () =
   // EDIT DI SINI : PENGATURAN UTAMA EFEK PARTIKEL
   // ================================================================
   const cfg = Object.freeze({
-    desktopCount: 7000,
-    mobileCount: 2300,
+    desktopCount: 4500,
+    mobileCount: 1400,
     maxDpr: 2,
-    mobileDpr: 1.25,
+    mobileDpr: 1,
     sourceRadius: .59,
     targetRadius: .70,
     // Animasi masuk: susun titik dari area sekitar menjadi angka.
@@ -1622,6 +1611,7 @@ $$('[data-info-dialog]').forEach(button => button.addEventListener('click', () =
   function resizeSurface(s, w, h) {
     if (w <= 0 || h <= 0) return; const dpr = Math.min(compactMotion.matches ? cfg.mobileDpr : cfg.maxDpr, devicePixelRatio || 1), pw = Math.round(w * dpr), ph = Math.round(h * dpr);
     if (s.el.width !== pw || s.el.height !== ph) { s.el.width = pw; s.el.height = ph; } s.w = w; s.h = h;
+    if (s.el === flight.el) s.el.style.height = h + 'px';
   }
   function makeOrbitPoints() {
     for (const o of orbits) {
@@ -1733,7 +1723,9 @@ $$('[data-info-dialog]').forEach(button => button.addEventListener('click', () =
   function resize() {
     W = document.documentElement.clientWidth; H = innerHeight; if (!W || !H) return;
     const sr = source.getBoundingClientRect(), dr = stage.getBoundingClientRect();
-    resizeSurface(initial, sr.width, sr.height); resizeSurface(destination, dr.width, dr.height); resizeSurface(flight, W, H);
+    resizeSurface(initial, sr.width, sr.height); resizeSurface(destination, dr.width, dr.height);
+    const documentHeight = Math.max(H, document.documentElement.scrollHeight);
+    resizeSurface(flight, W, documentHeight);
     const count = compactMotion.matches ? cfg.mobileCount : cfg.desktopCount; if (particles.length !== count) buildParticles(count);
     const nextSize = [W, sr.width, sr.height, dr.width, dr.height].map(Math.round).join(':');
     if (nextSize !== maskSize) { maskSize = nextSize; makeOrbitPoints(); makeCaptionPoints(); makeResolutionPoints(); }
@@ -1755,21 +1747,18 @@ $$('[data-info-dialog]').forEach(button => button.addEventListener('click', () =
     const targetCenter = b.top + b.height / 2;
     const sourceDoc = scrollY + sourceCenter, targetDoc = scrollY + targetCenter;
     const anchor = Math.min(sourceDoc, header + Math.max(1, innerHeight - header) * cfg.morphAnchor);
-    const start = Math.max(0, sourceDoc - anchor);
-    const naturalEnd = Math.max(start + 1, targetDoc - anchor);
-    const maxMorphDistance = Math.max(120, innerHeight * (W <= 650 ? .22 : .26));
-    const end = start + Math.min(naturalEnd - start, maxMorphDistance);
-    return { start, end, targetPassY: targetDoc - anchor, anchor, header, sourceCenter, targetCenter };
+    const start = Math.max(0, sourceDoc - anchor), end = Math.max(start + 1, targetDoc - anchor);
+    return { start, end, anchor, header, sourceCenter, targetCenter };
   }
   // Rev9: release the viewport lock gradually. The center accelerates
   // smoothly from 0 to the document scroll velocity (-1px per scroll px).
   // At the end of the release, both position AND speed match the DOM.
   // This is entirely scroll-driven, so forward/reverse are identical.
   function morphRelease(b, y) {
-    const half = Math.max(1, Math.min((b.end - b.start) * .12, innerHeight * .075, 72));
-    const begin = Math.max(b.end, b.targetPassY), finish = begin + half;
-    const progress = smooth(0, 1, (y - begin) / Math.max(1, finish - begin));
-    const center = y >= finish ? b.targetCenter : y <= begin ? b.anchor : mix(b.anchor, b.targetCenter, progress);
+    const half = Math.max(1, Math.min((b.end - b.start) * .18, innerHeight * .14, 120));
+    const begin = b.end - half, finish = b.end + half;
+    const distance = clamp(y - begin, 0, half * 2);
+    const center = y >= finish ? b.targetCenter : b.anchor - distance * distance / (4 * half);
     return { begin, finish, center };
   }
   // Native scroll owns the timeline; no input capture, queue or minimum duration.
@@ -1780,7 +1769,16 @@ $$('[data-info-dialog]').forEach(button => button.addEventListener('click', () =
     wake();
   }, { once: true });
   function prepare(surface, ox, oy) {
-    const ctx = surface.ctx; ctx.setTransform(surface.el.width / surface.w, 0, 0, surface.el.height / surface.h, 0, 0); ctx.clearRect(0, 0, surface.w, surface.h); ctx.translate(-ox, -oy); return ctx;
+    const ctx = surface.ctx;
+    ctx.setTransform(surface.el.width / surface.w, 0, 0, surface.el.height / surface.h, 0, 0);
+    if (surface.el === flight.el) {
+      ctx.clearRect(0, scrollY, surface.w, H);
+      ctx.translate(0, scrollY);
+    } else {
+      ctx.clearRect(0, 0, surface.w, surface.h);
+      ctx.translate(-ox, -oy);
+    }
+    return ctx;
   }
   // EDIT DI SINI: PALET WARNA PARTIKEL CREAVID (RGB).
   // Biru & ungu mengikuti gradasi tombol utama; putih sebagai highlight.
@@ -1840,8 +1838,6 @@ $$('[data-info-dialog]').forEach(button => button.addEventListener('click', () =
   }
   function drawOrbits(ctx, nb, phase) {
     for (const o of orbits) {
-      // Stage 2 starts only after the number is fully formed.
-      // Upper points settle first so they remain in view during natural scrolling.
       const start = [.04, .12, .29, .39][o.i], end = [.38, .47, .76, .90][o.i];
       const opacity = smooth(end - .09, end + .08, phase);
       o.el.style.setProperty('--cve-orbit-opacity', opacity.toFixed(3));
@@ -1872,7 +1868,7 @@ $$('[data-info-dialog]').forEach(button => button.addEventListener('click', () =
     // Complete the number before the existing smooth release starts.
     // This gives the four services a separate scroll-driven phase while
     // the composition travels back into its natural document position.
-    const numberFinish = Math.max(b.start + 1, b.end);
+    const numberFinish = Math.max(b.start + 1, release.begin);
     const raw = clamp((scrollY - b.start) / Math.max(1, numberFinish - b.start));
     const blend = smooth(0, 1, raw), sr = source.getBoundingClientRect(), dr = stage.getBoundingClientRect(), header = b.header;
     // The second phase shares the continuous release range, with no timed
