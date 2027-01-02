@@ -2310,13 +2310,14 @@ html {
   display: block;
   opacity: 0;
   position: absolute;
-  top: 66%;
+  top: 62%;
   left: 50%;
   transform: translateX(-50%);
-  font-size: clamp(14px, 1.48vw, 22px);
+  font-size: 27px;
   color: #e8e8eb;
-  font-weight: 500;
+  font-weight: 700;
   white-space: nowrap;
+  line-height: 1.05;
   text-shadow: 0 0 8px #ffffff44
 }
 
@@ -2370,8 +2371,8 @@ html {
 }
 
 .cve-resolution.cve-particles-ready .cve-morph-subtitle {
-  display: none;
-  opacity: 0
+  display: block;
+  opacity: var(--cve-resolution-opacity, 1)
 }
 
 .cve-particle-canvas {
@@ -2685,7 +2686,7 @@ html.lenis body {
 
   .cve-morph-subtitle {
     top: 61%;
-    font-size: 15px
+    font-size: 18px
   }
 
   .cve-morph-orbit {
@@ -2734,8 +2735,8 @@ html.lenis body {
   }
 
   .cve-resolution.cve-particles-ready .cve-morph-subtitle {
-    display: none;
-    opacity: 0
+    display: block;
+    opacity: 1
   }
 
   .cve-hero-stats.cve-particles-ready .cve-stat-caption {
@@ -4708,6 +4709,7 @@ body {
 
 .cve-hero-stats.cve-particles-ready .cve-stat-caption {
   translate: none;
+  transition: opacity .32s ease;
 }
 
 @media(max-width:650px) {
@@ -5069,8 +5071,8 @@ body {
   }
 
   .cve-morph-subtitle {
-    font-size: clamp(13px, 3.8vw, 17px);
-    top: 61.5%;
+    font-size: 18px;
+    top: 61%;
   }
 
   .cve-morph-orbit {
@@ -6009,17 +6011,21 @@ html.cve-opening-revealing .cve-hero-stats {
 .cve-production-section,
 .cve-partners-section,
 .cve-bts-section {
-  padding-block: 64px;
+  padding-block: 48px;
+}
+
+.cve-studio-edge {
+  padding-top: 24px;
 }
 
 .cve-closing {
-  padding: clamp(52px, 7svh, 78px) 24px 40px;
+  padding: clamp(42px, 6svh, 62px) 24px 32px;
 }
 
 .cve-resolution {
-  --cve-morph-runway: 42px;
+  --cve-morph-runway: 30px;
   padding-block-start: var(--cve-morph-runway);
-  padding-block-end: 18px;
+  padding-block-end: 12px;
 }
 
 @media (max-width:650px) {
@@ -6028,7 +6034,7 @@ html.cve-opening-revealing .cve-hero-stats {
   }
 
   .cve-hero {
-    padding-bottom: 42px;
+    padding-bottom: 34px;
   }
 
   .cve-studio-edge,
@@ -6036,17 +6042,17 @@ html.cve-opening-revealing .cve-hero-stats {
   .cve-production-section,
   .cve-partners-section,
   .cve-bts-section {
-    padding-block: 36px;
+    padding-block: 28px;
   }
 
   .cve-closing {
-    padding: 36px 18px 30px;
+    padding: 28px 18px 24px;
   }
 
   .cve-resolution {
-    --cve-morph-runway: 24px;
+    --cve-morph-runway: 18px;
     padding-block-start: var(--cve-morph-runway);
-    padding-block-end: 10px;
+    padding-block-end: 8px;
   }
 
   .cve-gallery .project-info {
@@ -6071,20 +6077,20 @@ html.cve-opening-revealing .cve-hero-stats {
 
   /* Only the specified adjoining edges. Preserve the other section spacing. */
   .cve-studio-edge {
-    padding-top: 36px;
-    padding-bottom: clamp(26px, 4svh, 34px);
+    padding-top: 24px;
+    padding-bottom: clamp(20px, 3svh, 26px);
   }
 
   .cve-showreel {
-    padding-top: clamp(24px, 4svh, 32px);
+    padding-top: clamp(18px, 3svh, 24px);
   }
 
   .cve-partners-section {
-    padding-bottom: clamp(26px, 4svh, 34px);
+    padding-bottom: clamp(20px, 3svh, 26px);
   }
 
   .cve-bts-section {
-    padding-top: clamp(24px, 4svh, 32px);
+    padding-top: clamp(18px, 3svh, 24px);
   }
 }
 
